@@ -1,0 +1,11 @@
+# Server data written by Leonida Fuel at runtime.
+# Contains player keys (gas can counts) — never commit or share this.
+store.json
+**/store.json
+
+# Packaged downloads
+*.zip
+
+# OS junk
+.DS_Store
+Thumbs.db

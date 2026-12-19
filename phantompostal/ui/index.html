@@ -1,0 +1,38 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:transparent;overflow:hidden;font-family:"Segoe UI",system-ui,Arial,sans-serif}
+#pill{position:absolute;inset:4px;display:flex;align-items:center;gap:10px;padding:7px 14px 7px 9px;
+ border-radius:999px;color:#f4fffc;opacity:0;transform:translateX(14px);transition:opacity .35s,transform .35s;
+ background:linear-gradient(135deg,rgba(8,20,22,.82),rgba(10,16,20,.68));
+ border:1px solid rgba(46,230,200,.55);
+ box-shadow:0 0 0 1px rgba(0,0,0,.35),0 6px 22px rgba(0,0,0,.45),0 0 18px rgba(46,230,200,.28),inset 0 1px 0 rgba(255,255,255,.14);
+ backdrop-filter:blur(8px) saturate(1.25);-webkit-backdrop-filter:blur(8px) saturate(1.25)}
+#pill.on{opacity:1;transform:none}
+.ghost{width:15px;height:15px;fill:var(--accent,#2ee6c8);filter:drop-shadow(0 0 5px var(--accent,#2ee6c8));flex:none}
+.label{display:flex;align-items:center;gap:5px;font-size:10px;font-weight:800;letter-spacing:.22em;color:rgba(220,255,248,.82)}
+.sub{font-size:10px;font-weight:700;letter-spacing:.14em;color:var(--accent,#2ee6c8)}
+
+:root{--accent:#2ee6c8}
+.pinwrap{position:relative;width:48px;height:48px;flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;
+ border:2px solid var(--accent);box-shadow:0 0 14px rgba(46,230,200,.35),inset 0 0 12px rgba(46,230,200,.18);transition:border-color .3s}
+.pin{width:24px;height:24px;fill:var(--accent);filter:drop-shadow(0 0 5px var(--accent))}
+.col{display:flex;flex-direction:column;gap:1px}
+.code{font-size:24px;font-weight:800;line-height:1;letter-spacing:.04em}
+#pill.target .pinwrap{animation:ring 1.4s ease-in-out infinite}
+@keyframes ring{0%,100%{box-shadow:0 0 8px rgba(46,230,200,.3)}50%{box-shadow:0 0 24px rgba(46,230,200,.8)}}
+</style></head><body>
+<div id="pill"><div class="pinwrap"><svg class="pin" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 2a7 7 0 0 1 7 7c0 5.2-7 13-7 13S5 14.2 5 9a7 7 0 0 1 7-7Zm0 4.5A2.5 2.5 0 1 0 12 11.5 2.5 2.5 0 0 0 12 6.5Z"/></svg></div>
+<div class="col"><div class="label"><svg class="ghost" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M12 2a7 7 0 0 1 7 7v11l-2.3-2-2.4 2-2.3-2-2.3 2-2.4-2L5 20V9a7 7 0 0 1 7-7Zm-2.6 6.2a1.5 1.7 0 1 0 0 3.4 1.5 1.7 0 0 0 0-3.4Zm5.2 0a1.5 1.7 0 1 0 0 3.4 1.5 1.7 0 0 0 0-3.4Z"/></svg>POSTAL</div><div class="code" id="code">--</div><div class="sub" id="dist">NO MAP YET</div></div></div>
+<script>
+var pill=document.getElementById('pill');
+window.addEventListener('message',function(e){var d=e.data||{};
+ if(d.action!=='postal')return;
+ if(!d.visible){pill.classList.remove('on');return;}
+ var col=d.target?'#2ee6c8':(d.distance!=null&&d.distance<=100?'#2ee6c8':'#7dd8ff');
+ document.documentElement.style.setProperty('--accent',col);
+ document.getElementById('code').textContent=d.code!=null?d.code:'--';
+ document.getElementById('dist').textContent=d.code==null?'NO MAP YET':((d.target?'TARGET · ':'')+Math.round(d.distance||0)+' m');
+ pill.classList.toggle('target',!!d.target);
+ pill.classList.add('on');
+});
+</script></body></html>
