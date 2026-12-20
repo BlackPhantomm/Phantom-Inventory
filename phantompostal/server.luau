@@ -331,5 +331,5 @@ provide("nearest_postal", function(x, y)
              x = best.x, y = best.y, z = best.z }
 end)
 
-print("Phantom Postal v1.2.0 ready. Created by BlckPhantom. "
+print("Phantom Postal v1.2.1 ready. Created by BlckPhantom. "
     .. #postals .. " postal code(s) on the map")

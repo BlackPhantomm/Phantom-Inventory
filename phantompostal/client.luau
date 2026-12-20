@@ -278,8 +278,10 @@ net.on("phantompostal:goto", function(dest)
     -- Real GPS route on build 196+; checkpoint marker otherwise.
     if gps_route and type(map) == "table"
         and type(map.route) == "function" then
-        local ok = pcall(map.route, dest.x, dest.y, dest.z or 0)
-        if ok then
+        -- map.route returns false (no error) when the game refuses
+        -- the waypoint: fall back to the marker then.
+        local ok, set = pcall(map.route, dest.x, dest.y, dest.z or 0)
+        if ok and set == true then
             route_active = true
             return
         end

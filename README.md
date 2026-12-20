@@ -65,13 +65,18 @@ call("phantompostal", "nearest_postal", x, y) --> {code,distance,x,y,z} or nil
 
 ## Testing status
 
-v1.2.0. Syntax-checked, mock-tested, and run on a real FasterMP
-build 196 server (loads, commands, saving all verified). The HUD,
-map numbers, and GPS route on screen still need a human tester in
-game. Screenshot any F9/console errors and they will get fixed.
+v1.2.1. Run on a real FasterMP build 197 server (loads, every
+command, restart and saving verified, a test bot joined). The client
+side was run in FasterMP 197's own script engine against its map
+calls' real rules, with no errors. The HUD, map numbers and GPS route
+on screen still need a human tester in game. Screenshot any
+F9/console errors and they will get fixed.
 
 ## Changelog
 
+- v1.2.1 — checked on build 197. If the game refuses the GPS
+  route, /postal now falls back to the checkpoint marker instead
+  of showing nothing.
 - v1.2.0 — build 196 native map numbers (`map_numbers`, label and
   spread in config) and GPS route for /postal (`gps_route`).
   Older builds keep working with the checkpoint marker.
