@@ -1,18 +1,7 @@
 # Phantom Postal listing copy
 
 GitHub description:
-Postal codes for FasterMP: postal numbers on the game map, /postal GPS routes, nearest-postal Phantom glass HUD, in-game map building and export. Free, MIT. Created by BlckPhantom.
+Postals, zones and blips for FasterMP in one in-game map editor. Auto-generates postals from player traffic, drive mode or a street sweep. Regions with an "Entering" banner, region-by-region map numbers, radar HUD, /nearestpostal. Free, MIT. By BlckPhantom.
 
 Fluxer tester post:
-Looking for testers for Phantom Postal, a free postal code script for FasterMP.
-
-What it does: postal numbers show right on the game's own map, and /postal 1042 sets a real GPS route to that code and clears it when you arrive (both need FasterMP build 196 or newer; older builds get a checkpoint marker instead). Small smoked-glass HUD top-right (teal pin ring) shows your nearest postal code and distance. /whereami tells you your nearest code. Admins build the map in game with /postaladd standing at each spot, and /postalexport prints the map so it can be shared and merged into one community map for everyone.
-
-Honest status: no Leonida postal map exists yet, so it ships with the tools and an empty map. It loads clean on a real build 197 server and passed my tests, but I don't have a PC to live-test in game, so I need server owners to try it and screenshot any errors. I will fix them fast.
-
-Install: drop the phantompostal folder in resources/, refresh, start phantompostal. Then stamp your first codes with /postaladd.
-
-Free, MIT.
-Created by BlckPhantom
-
-Runner note: works with FasterMP no matter which runner players use (Vodka, LarpCity, etc.) — the script does not depend on the runner. Created by BlckPhantom.
+Phantom Postal 2.0 is out for testing: a free postal script for FasterMP, now with a full map editor. Admins open /postaleditor and get postals, zones and blips on one map. Place them by hand, or let it make postals for you: from where players really drive, from a drive mode that drops one every block, or from a sweep of the streets around you. Postals group into regions you can name and colour. Each player's map shows only the postals of the region they're in, and switches as they enter the next one, so the map never turns into a wall of numbers; the closer you zoom, the more show. Crossing into a region shows an "Entering ..." banner, /nearestpostal pops a card with the code, distance, direction and street, and the HUD is a little radar with the postals around you. Server owners can put their own map picture under the editor and line it up in game. Honest status: the server side passed 8 tests on a real p11.202 server, and the UI was checked in a browser, but the HUD, banner and map numbers still need a check in game. Screenshot any errors and I'll fix them fast. Install: drop the phantompostal folder in resources/, refresh, start phantompostal, then /postaleditor. Free, MIT. Created by BlckPhantom.

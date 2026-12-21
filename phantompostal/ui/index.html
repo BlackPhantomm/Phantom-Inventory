@@ -1,38 +1,274 @@
-<!DOCTYPE html><html><head><meta charset="utf-8"><style>
-*{box-sizing:border-box;margin:0;padding:0}
-html,body{background:transparent;overflow:hidden;font-family:"Segoe UI",system-ui,Arial,sans-serif}
-#pill{position:absolute;inset:4px;display:flex;align-items:center;gap:10px;padding:7px 14px 7px 9px;
- border-radius:999px;color:#f4fffc;opacity:0;transform:translateX(14px);transition:opacity .35s,transform .35s;
- background:linear-gradient(135deg,rgba(8,20,22,.82),rgba(10,16,20,.68));
- border:1px solid rgba(46,230,200,.55);
- box-shadow:0 0 0 1px rgba(0,0,0,.35),0 6px 22px rgba(0,0,0,.45),0 0 18px rgba(46,230,200,.28),inset 0 1px 0 rgba(255,255,255,.14);
- backdrop-filter:blur(8px) saturate(1.25);-webkit-backdrop-filter:blur(8px) saturate(1.25)}
-#pill.on{opacity:1;transform:none}
-.ghost{width:15px;height:15px;fill:var(--accent,#2ee6c8);filter:drop-shadow(0 0 5px var(--accent,#2ee6c8));flex:none}
-.label{display:flex;align-items:center;gap:5px;font-size:10px;font-weight:800;letter-spacing:.22em;color:rgba(220,255,248,.82)}
-.sub{font-size:10px;font-weight:700;letter-spacing:.14em;color:var(--accent,#2ee6c8)}
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Phantom Postal</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 2a7 7 0 0 1 7 7c0 5.2-7 13-7 13S5 14.2 5 9a7 7 0 0 1 7-7Zm0 4.5A2.5 2.5 0 1 0 12 11.5 2.5 2.5 0 0 0 12 6.5Z"/></symbol>
+    <symbol id="i-ghost" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 2a7 7 0 0 1 7 7v11l-2.3-2-2.4 2-2.3-2-2.3 2-2.4-2L5 20V9a7 7 0 0 1 7-7Zm-2.6 6.2a1.5 1.7 0 1 0 0 3.4 1.5 1.7 0 0 0 0-3.4Zm5.2 0a1.5 1.7 0 1 0 0 3.4 1.5 1.7 0 0 0 0-3.4Z"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M12 3 19 20l-7-4-7 4Z" fill="currentColor"/></symbol>
+    <symbol id="i-cursor" viewBox="0 0 24 24"><path d="M5 3l14 7-6 2-2 6Z"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4m0 0h11l-2 4 2 4H5"/></symbol>
+    <symbol id="i-box" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2" stroke-dasharray="3 3"/></symbol>
+    <symbol id="i-map" viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Zm0 0v14m6-12v14"/></symbol>
+    <symbol id="i-zones" viewBox="0 0 24 24"><path d="M4 9 12 4l8 5-8 5Z"/><path d="m4 14 8 5 8-5"/></symbol>
+    <symbol id="i-blips" viewBox="0 0 24 24"><path d="M12 21s-6-5.6-6-11a6 6 0 0 1 12 0c0 5.4-6 11-6 11Z"/><circle cx="12" cy="10" r="2"/></symbol>
+    <symbol id="i-magic" viewBox="0 0 24 24"><path d="m4 20 11-11m2-5v3m0 4v3m-4-5h-3m10 0h-3M7 4l1 2 2 1-2 1-1 2-1-2-2-1 2-1Z"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M4.9 4.9 7 7m10 10 2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-me" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2"/></symbol>
+    <symbol id="i-car" viewBox="0 0 24 24"><path d="M5 16V11l2-5h10l2 5v5M5 16h14M5 16v2m14-2v2M7 13h.01M17 13h.01"/></symbol>
+    <symbol id="i-radar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12 18 6"/></symbol>
+    <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 21c-4 0-6-3-6-6 0-4 4-6 4-10 3 2 4 4 4 6 1-1 1-2 1-3 2 2 3 4 3 7 0 3-2 6-6 6Z"/></symbol>
+    <symbol id="i-hash" viewBox="0 0 24 24"><path d="M9 3 7 21M17 3l-2 18M4 8h16M3 16h16"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3"/></symbol>
+    <symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h7a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h7"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+    <symbol id="i-cart" viewBox="0 0 24 24"><path d="M3 4h2l2 11h11l2-8H6"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/></symbol>
+    <symbol id="i-cash" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></symbol>
+    <symbol id="i-glass" viewBox="0 0 24 24"><path d="M6 4h12l-6 8Zm6 8v7m-4 1h8"/></symbol>
+    <symbol id="i-bus" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="15" rx="3"/><path d="M5 11h14M8 21v-3m8 3v-3"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 3 5 14h6l-1 7 8-11h-6Z"/></symbol>
+    <symbol id="i-train" viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="13" rx="3"/><path d="M6 10h12M9 20l-2 2m8-2 2 2M9 13h.01M15 13h.01"/></symbol>
+    <symbol id="i-scissors" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.5 7.5 20 18M8.5 16.5 20 6"/></symbol>
+    <symbol id="i-shirt" viewBox="0 0 24 24"><path d="M8 3 3 6l2 5 3-1v11h8V10l3 1 2-5-5-3a4 4 0 0 1-8 0Z"/></symbol>
+    <symbol id="i-chip" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4m6-4v4M9 18v4m6-4v4M2 9h4m-4 6h4m12-6h4m-4 6h4"/></symbol>
+    <symbol id="i-food" viewBox="0 0 24 24"><path d="M7 3v8a2 2 0 0 0 4 0V3M9 11v10m8-18c-2 1-3 4-3 7h3v11"/></symbol>
+    <symbol id="i-fuel" viewBox="0 0 24 24"><path d="M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M3 21h12M4 10h10m0-2 4 3v7a1.5 1.5 0 0 0 3 0V9l-3-3"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></symbol>
+    <symbol id="i-tag" viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8Z"/><circle cx="7.5" cy="8.5" r="1.5"/></symbol>
+    <symbol id="i-pen" viewBox="0 0 24 24"><path d="m4 20 4-1 11-11-3-3L5 16Zm11-14 3 3"/></symbol>
+  </defs>
+</svg>
 
-:root{--accent:#2ee6c8}
-.pinwrap{position:relative;width:48px;height:48px;flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;
- border:2px solid var(--accent);box-shadow:0 0 14px rgba(46,230,200,.35),inset 0 0 12px rgba(46,230,200,.18);transition:border-color .3s}
-.pin{width:24px;height:24px;fill:var(--accent);filter:drop-shadow(0 0 5px var(--accent))}
-.col{display:flex;flex-direction:column;gap:1px}
-.code{font-size:24px;font-weight:800;line-height:1;letter-spacing:.04em}
-#pill.target .pinwrap{animation:ring 1.4s ease-in-out infinite}
-@keyframes ring{0%,100%{box-shadow:0 0 8px rgba(46,230,200,.3)}50%{box-shadow:0 0 24px rgba(46,230,200,.8)}}
-</style></head><body>
-<div id="pill"><div class="pinwrap"><svg class="pin" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 2a7 7 0 0 1 7 7c0 5.2-7 13-7 13S5 14.2 5 9a7 7 0 0 1 7-7Zm0 4.5A2.5 2.5 0 1 0 12 11.5 2.5 2.5 0 0 0 12 6.5Z"/></svg></div>
-<div class="col"><div class="label"><svg class="ghost" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M12 2a7 7 0 0 1 7 7v11l-2.3-2-2.4 2-2.3-2-2.3 2-2.4-2L5 20V9a7 7 0 0 1 7-7Zm-2.6 6.2a1.5 1.7 0 1 0 0 3.4 1.5 1.7 0 0 0 0-3.4Zm5.2 0a1.5 1.7 0 1 0 0 3.4 1.5 1.7 0 0 0 0-3.4Z"/></svg>POSTAL</div><div class="code" id="code">--</div><div class="sub" id="dist">NO MAP YET</div></div></div>
-<script>
-var pill=document.getElementById('pill');
-window.addEventListener('message',function(e){var d=e.data||{};
- if(d.action!=='postal')return;
- if(!d.visible){pill.classList.remove('on');return;}
- var col=d.target?'#2ee6c8':(d.distance!=null&&d.distance<=100?'#2ee6c8':'#7dd8ff');
- document.documentElement.style.setProperty('--accent',col);
- document.getElementById('code').textContent=d.code!=null?d.code:'--';
- document.getElementById('dist').textContent=d.code==null?'NO MAP YET':((d.target?'TARGET · ':'')+Math.round(d.distance||0)+' m');
- pill.classList.toggle('target',!!d.target);
- pill.classList.add('on');
-});
-</script></body></html>
+<!-- HUD: radar and plate -->
+<div id="hud" class="win">
+  <div class="radar" id="radar-wrap">
+    <canvas id="radar" width="200" height="200"></canvas>
+    <i class="sweep"></i>
+    <svg class="me" id="h-me" viewBox="0 0 24 24"><path d="M12 3 19 20l-7-4-7 4Z"/></svg>
+    <b class="north">N</b>
+  </div>
+  <div class="plate">
+    <span class="edge"></span>
+    <div class="ptop"><span class="tag" id="h-label">POSTAL</span><span class="zone" id="h-zone"></span></div>
+    <div class="pcode" id="h-code" data-code="---">---</div>
+    <div class="pfoot"><span class="dbar"><i id="h-bar"></i></span><span class="dist" id="h-dist">NO MAP YET</span><span class="dir" id="h-dir"></span></div>
+    <i class="br tl"></i><i class="br br2"></i>
+  </div>
+</div>
+
+<!-- "Entering ..." when a player crosses into a zone -->
+<div id="banner" class="win">
+  <div class="bar">
+    <span class="bk"></span>
+    <div class="txt"><small id="b-title">Entering</small><b id="b-name" data-t=""></b></div>
+    <span class="bk r"></span>
+  </div>
+  <div class="ticks"></div>
+</div>
+
+<!-- /nearestpostal -->
+<div id="card" class="win"><div class="in">
+  <div class="cbig"><small>POSTAL</small><b id="c-code">--</b></div>
+  <div class="cmeta">
+    <div class="ctitle" id="c-title">Nearest postal</div>
+    <div class="cdist"><span class="arrow"><svg id="c-arrow"><use href="#i-arrow"/></svg></span><span id="c-dist">0 m</span><em id="c-dir">N</em></div>
+    <div class="chip" id="c-zone"></div>
+    <div class="cline" id="c-street"></div>
+  </div>
+  <i class="br tl"></i><i class="br br2"></i>
+</div></div>
+
+<!-- The map editor (admins) -->
+<div id="editor">
+  <div class="shell">
+    <aside class="side">
+      <div class="brand"><div class="logo"><svg><use href="#i-pin"/></svg></div><div><b>Phantom</b><small>POSTAL</small></div></div>
+      <nav class="nav" id="nav">
+        <button data-tab="postals" class="on"><svg><use href="#i-map"/></svg>Postals<span class="count" id="n-postals">0</span></button>
+        <button data-tab="zones"><svg><use href="#i-zones"/></svg>Zones<span class="count" id="n-zones">0</span></button>
+        <button data-tab="blips"><svg><use href="#i-blips"/></svg>Blips<span class="count" id="n-blips">0</span></button>
+        <button data-tab="generate"><svg><use href="#i-magic"/></svg>Auto-generate</button>
+        <button data-tab="settings"><svg><use href="#i-gear"/></svg>Settings</button>
+      </nav>
+      <div class="grow"></div>
+      <div class="gauge">
+        <div class="row"><span>Postals</span><b id="g-postals">0 / 2000</b></div>
+        <div class="bar"><i id="g-postals-bar"></i></div>
+        <div class="row"><span>Blips</span><b id="g-blips">0 / 99</b></div>
+        <div class="bar v"><i id="g-blips-bar"></i></div>
+        <div class="row" style="margin:0"><span>Traffic learned</span><b id="g-heat">0</b></div>
+      </div>
+      <button class="close-x" id="close"><kbd>Esc</kbd>Close editor</button>
+    </aside>
+
+    <section class="stage" id="stage" data-tool="select">
+      <canvas id="map"></canvas>
+      <div class="tools" id="tools">
+        <button data-tool="select" class="on" title="Select and drag (1)"><svg><use href="#i-cursor"/></svg>Select</button>
+        <button data-tool="add" title="Click the map to add a postal (2)"><svg><use href="#i-plus"/></svg>Postal</button>
+        <button data-tool="blip" title="Click the map to add a blip (3)"><svg><use href="#i-flag"/></svg>Blip</button>
+        <button data-tool="box" title="Drag to select many (4)"><svg><use href="#i-box"/></svg>Area</button>
+        <button data-tool="picture" id="tool-pic" hidden title="Drag the map picture, wheel to size it"><svg><use href="#i-map"/></svg>Picture</button>
+        <span class="sep"></span>
+        <button id="add-here" title="A postal where you stand"><svg><use href="#i-me"/></svg>At me</button>
+      </div>
+      <div class="layers" id="layers">
+        <button data-layer="picture" id="layer-pic" class="on" hidden>Map</button>
+        <button data-layer="zones" class="on">Zones</button>
+        <button data-layer="codes" class="on">Codes</button>
+        <button data-layer="blips" class="on">Blips</button>
+        <button data-layer="heat">Traffic</button>
+      </div>
+      <div class="drive-badge" id="drive-badge" hidden>DRIVE MODE</div>
+      <div class="zoom">
+        <button id="z-me" title="Centre on me"><svg><use href="#i-me"/></svg></button>
+        <button id="z-in"><svg><use href="#i-plus"/></svg></button>
+        <button id="z-out"><svg><use href="#i-minus"/></svg></button>
+        <button id="z-all" title="Show everything"><svg><use href="#i-box"/></svg></button>
+      </div>
+      <div class="readout"><span>X <b id="r-x">0</b></span><span>Y <b id="r-y">0</b></span><span id="r-scale">1 km</span></div>
+      <div class="hint" id="hint">Drag to move the map · wheel to zoom · click a postal to edit it</div>
+    </section>
+
+    <section class="panel">
+      <div class="phead"><small id="ph-small">The map</small><h2 id="ph-title">Postals</h2><p id="ph-text">Click one on the map or in the list. Drag it to move it.</p></div>
+      <div class="pbody">
+
+        <!-- Postals -->
+        <div class="tab on" data-tab="postals">
+          <div class="box glow" id="sel-one" hidden>
+            <h3><span class="ic"><svg><use href="#i-pin"/></svg></span>Postal<span class="tag" id="so-coords"></span></h3>
+            <div class="row2">
+              <label class="field"><span>Code</span><input class="input code" id="so-code" inputmode="numeric" maxlength="5"></label>
+              <label class="field"><span>Zone</span><select class="input" id="so-zone"></select></label>
+            </div>
+            <label class="field"><span>Street</span><input class="input" id="so-street" maxlength="48" placeholder="Not known yet"></label>
+            <div class="row2">
+              <button class="btn" id="so-here"><svg><use href="#i-me"/></svg>Move to me</button>
+              <button class="btn" id="so-route"><svg><use href="#i-route"/></svg>Route</button>
+            </div>
+            <div class="row2">
+              <button class="btn danger hold" id="so-del"><svg><use href="#i-trash"/></svg>Hold to delete</button>
+              <button class="btn main" id="so-save">Save</button>
+            </div>
+          </div>
+          <div class="box glow" id="sel-many" hidden>
+            <h3><span class="ic"><svg><use href="#i-box"/></svg></span><span id="sm-title">0 postals</span></h3>
+            <label class="field"><span>Move them to a zone</span><select class="input" id="sm-zone"></select></label>
+            <div class="row2"><input class="input" id="sm-name" maxlength="32" placeholder="New zone name"><button class="btn main" id="sm-new">Make zone</button></div>
+            <button class="btn danger hold wide" id="sm-del"><svg><use href="#i-trash"/></svg>Hold to delete them</button>
+          </div>
+          <div class="field"><span>Find</span><input class="input" id="p-search" placeholder="A code, street or zone"></div>
+          <div class="list" id="p-list"></div>
+        </div>
+
+        <!-- Zones -->
+        <div class="tab" data-tab="zones">
+          <div class="box glow" id="zone-edit" hidden>
+            <h3><span class="ic"><svg><use href="#i-zones"/></svg></span>Zone<span class="tag" id="ze-n"></span></h3>
+            <label class="field"><span>Name</span><input class="input" id="ze-name" maxlength="32"></label>
+            <div class="field"><span>Colour</span><div class="palette" id="ze-pal"></div></div>
+            <div class="row2"><button class="btn danger hold" id="ze-del"><svg><use href="#i-trash"/></svg>Hold to delete</button><button class="btn main" id="ze-save">Save</button></div>
+          </div>
+          <div class="box">
+            <h3><span class="ic"><svg><use href="#i-magic"/></svg></span>Make zones for me</h3>
+            <p>Groups the postals into areas and names each after its main street. Replaces the zones you have.</p>
+            <label class="field"><span>Area size <b id="az-v">1.5 km</b></span><input type="range" id="az-size" min="400" max="5000" step="100" value="1500"></label>
+            <button class="btn main hold wide" id="az-go">Hold to make zones</button>
+          </div>
+          <div class="list" id="z-list"></div>
+        </div>
+
+        <!-- Blips -->
+        <div class="tab" data-tab="blips">
+          <div class="box glow" id="blip-edit">
+            <h3><span class="ic"><svg><use href="#i-flag"/></svg></span><span id="be-title">New blip</span><span class="tag coords" id="be-coords">pick a place</span></h3>
+            <label class="field"><span>Name</span><input class="input" id="be-label" maxlength="32" placeholder="Like: Burger Shot"></label>
+            <div class="field"><span>Icon</span><div class="icons" id="be-icons"></div></div>
+            <div class="field"><span>Colour</span><div class="palette" id="be-pal"></div></div>
+            <div class="toggle"><div><b>In the map's list</b><small>Players can jump to it from the pause map.</small></div><label class="switch"><input type="checkbox" id="be-listed"><i></i></label></div>
+            <div class="row2"><button class="btn" id="be-here"><svg><use href="#i-me"/></svg>At me</button><button class="btn" id="be-pick"><svg><use href="#i-target"/></svg>Pick on map</button></div>
+            <div class="row2"><button class="btn danger hold" id="be-del"><svg><use href="#i-trash"/></svg>Hold to delete</button><button class="btn main" id="be-save">Save blip</button></div>
+          </div>
+          <div class="list" id="b-list"></div>
+        </div>
+
+        <!-- Auto-generate -->
+        <div class="tab" data-tab="generate">
+          <div class="box">
+            <label class="field"><span>Space between postals <b id="sp-v">180 m</b></span><input type="range" id="sp" min="50" max="600" step="10" value="180"></label>
+          </div>
+          <div class="box glow">
+            <h3><span class="ic"><svg><use href="#i-flame"/></svg></span>From player traffic<span class="tag" id="tr-n">0 places</span></h3>
+            <p>The server notes where players go. Postals land on the roads people use most. The more people play, the better it gets.</p>
+            <label class="field"><span>Passed at least <b id="mv-v">2 times</b></span><input type="range" id="mv" min="1" max="20" step="1" value="2"></label>
+            <button class="btn main wide" id="tr-go"><svg><use href="#i-magic"/></svg>Make postals from traffic</button>
+          </div>
+          <div class="box">
+            <h3><span class="ic"><svg><use href="#i-car"/></svg></span>Drive mode</h3>
+            <p>Drive around. A postal drops every time you're one space from the nearest postal. Close the editor and go.</p>
+            <button class="btn amber wide" id="dr-go"><svg><use href="#i-car"/></svg><span>Start drive mode</span></button>
+          </div>
+          <div class="box">
+            <h3><span class="ic"><svg><use href="#i-radar"/></svg></span>Street sweep</h3>
+            <p>Your game reads the street names around you. Every spot on a street can get a postal. Crossings come first.</p>
+            <label class="field"><span>Around me <b id="sw-v">800 m</b></span><input type="range" id="sw" min="200" max="3000" step="100" value="800"></label>
+            <div class="progress" id="sw-prog" hidden><i></i></div>
+            <button class="btn wide" id="sw-go"><svg><use href="#i-radar"/></svg><span>Sweep the streets</span></button>
+          </div>
+          <div class="box">
+            <h3><span class="ic"><svg><use href="#i-hash"/></svg></span>Numbering</h3>
+            <div class="seg" id="nb-style"><button data-v="rows" class="on">Rows, south up</button><button data-v="zones">A hundred per zone</button></div>
+            <label class="field"><span>First code</span><input class="input" id="nb-start" inputmode="numeric" maxlength="5" value="100"></label>
+            <button class="btn hold wide" id="nb-go"><svg><use href="#i-hash"/></svg>Hold to renumber all</button>
+          </div>
+          <button class="btn wide" id="undo"><svg><use href="#i-undo"/></svg><span>Undo the last batch</span></button>
+        </div>
+
+        <!-- Settings -->
+        <div class="tab" data-tab="settings">
+          <div class="box">
+            <h3><span class="ic"><svg><use href="#i-map"/></svg></span>Players' maps</h3>
+            <div class="field"><span>What maps show to start with</span><div class="seg" id="st-mode"><button data-v="zone">Region</button><button data-v="all">All</button><button data-v="near">Near</button><button data-v="off">Off</button></div></div>
+            <p><b>Region</b>: only the postals of the zone a player is in, switching as they enter the next one (nearby ones when they're in none). Each player can change theirs with <b>/postalmap</b>.</p>
+            <label class="field"><span>Zoomed-out spacing <b id="st-spread-v">300 m</b></span><input type="range" id="st-spread" min="0" max="2000" step="50" value="300"></label>
+            <p>Zoomed right out, numbers sit this far apart. The closer a player zooms, the more show, until all do.</p>
+            <label class="field"><span>"Near" means within <b id="st-near-v">1.5 km</b></span><input type="range" id="st-near" min="300" max="5000" step="100" value="1500"></label>
+            <div class="toggle"><div><b>Zone banner</b><small>"Entering ..." when a player crosses into a zone.</small></div><label class="switch"><input type="checkbox" id="st-banner" checked><i></i></label></div>
+            <button class="btn main wide" id="st-save">Save settings</button>
+          </div>
+          <div class="box" id="pic-box">
+            <h3><span class="ic"><svg><use href="#i-map"/></svg></span>Map picture<span class="tag" id="pic-state">none</span></h3>
+            <p id="pic-text">Put your own picture of the map at <b>ui/map.jpg</b> and add <b>"ui/map.jpg"</b> to <b>files</b> in resource.toml. It shows under the postals, here in the editor only.</p>
+            <div id="pic-tools" hidden>
+              <label class="field"><span>Shows through <b id="pic-a-v">60%</b></span><input type="range" id="pic-a" min="10" max="100" step="5" value="60"></label>
+              <p>Line it up with two spots far apart. Stand on a spot you can find on the picture, pin it, then click that spot on the picture. Close the editor to walk to the second one. Or drag it by hand.</p>
+              <button class="btn wide" id="pic-pin"><svg><use href="#i-me"/></svg><span>Pin where I stand</span></button>
+              <div class="row2"><button class="btn" id="pic-move"><svg><use href="#i-cursor"/></svg>By hand</button><button class="btn main" id="pic-save">Save</button></div>
+              <button class="btn danger hold wide" id="pic-unpin">Hold to unpin the picture</button>
+            </div>
+          </div>
+          <div class="box">
+            <h3><span class="ic"><svg><use href="#i-trash"/></svg></span>Start over</h3>
+            <button class="btn danger hold wide" id="st-heat">Hold to forget learned traffic</button>
+            <button class="btn danger hold wide" id="st-clear">Hold to remove every postal</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+  <div id="toasts"></div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
