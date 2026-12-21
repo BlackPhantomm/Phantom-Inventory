@@ -1,0 +1,35 @@
+description = "Phantom Inventory. Created by BlckPhantom"
+version = "0.9.0"
+server_scripts = ["config.luau", "server.luau"]
+client_scripts = ["client.luau"]
+ui_page = "ui/index.html"
+files = [
+    "ui/index.html",
+    "ui/style.css",
+    "ui/app.js",
+    "ui/art/ammo.webp",
+    "ui/art/bandage.webp",
+    "ui/art/body/body.webp",
+    "ui/art/body/head.webp",
+    "ui/art/body/left_arm.webp",
+    "ui/art/body/left_leg.webp",
+    "ui/art/body/right_arm.webp",
+    "ui/art/body/right_leg.webp",
+    "ui/art/body/torso.webp",
+    "ui/art/burger.webp",
+    "ui/art/cash.webp",
+    "ui/art/duffel.webp",
+    "ui/art/id.webp",
+    "ui/art/key.webp",
+    "ui/art/kit.webp",
+    "ui/art/knife.webp",
+    "ui/art/mask.webp",
+    "ui/art/phone.webp",
+    "ui/art/pick.webp",
+    "ui/art/pistol.webp",
+    "ui/art/radio.webp",
+    "ui/art/rifle.webp",
+    "ui/art/scrap.webp",
+    "ui/art/vest.webp",
+    "ui/art/water.webp",
+]

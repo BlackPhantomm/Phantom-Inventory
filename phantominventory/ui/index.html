@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Phantom Inventory</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!-- Phantom Inventory page. Created by BlckPhantom -->
+<div id="veil"></div>
+<main id="stage" hidden>
+  <i class="fr tl"></i><i class="fr tr"></i><i class="fr bl"></i><i class="fr rb"></i>
+
+  <div class="brand">
+    <div class="hex"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 2.5l8.5 4.7v9.6L12 21.5l-8.5-4.7V7.2zM3.5 7.2L12 12l8.5-4.8M12 12v9.5"/></svg></div>
+    <div><h1>PHANTOM</h1><small>INVENTORY</small></div>
+  </div>
+
+  <nav id="nav" aria-label="Pages">
+    <span class="dia"><b>Q</b></span>
+    <div class="tabs">
+      <button type="button" data-page="inventory" class="on">INVENTORY</button>
+      <button type="button" data-page="health">HEALTH<i id="hurtdot" hidden></i></button>
+      <button type="button" data-page="crafting">CRAFTING</button>
+    </div>
+    <span class="dia"><b>E</b></span>
+  </nav>
+
+  <label class="find"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg><input id="find" type="text" placeholder="Find an item" maxlength="30" autocomplete="off" spellcheck="false"></label>
+
+  <section id="left" aria-label="Pockets and bag">
+    <div class="box" id="me"></div>
+    <div class="box amber" id="bag"></div>
+  </section>
+
+  <section id="mid" aria-label="Gear">
+    <div id="scan">
+      <svg class="rings" width="480" height="130" viewBox="0 0 480 130" fill="none" stroke="currentColor"><ellipse cx="240" cy="62" rx="150" ry="44" fill="currentColor" fill-opacity=".07" stroke-opacity=".55"/><ellipse class="spin" cx="240" cy="62" rx="108" ry="31" stroke-opacity=".3" stroke-dasharray="3 7"/><ellipse cx="240" cy="62" rx="62" ry="17" stroke-opacity=".5"/><path stroke-opacity=".6" d="M240 12v10M240 102v10M84 62h10M386 62h10"/></svg>
+      <div id="body"><img src="art/body/body.webp" alt="" draggable="false"></div>
+      <div id="marks"></div>
+    </div>
+    <div id="gear"></div>
+    <div id="hot"></div>
+    <div id="vitals" hidden></div>
+    <div id="craft" hidden></div>
+  </section>
+
+  <section id="right" aria-label="Near you">
+    <div class="box" id="other"></div>
+    <div id="card"></div>
+    <div id="where"></div>
+  </section>
+
+  <footer><b>DRAG</b> move <b>SHIFT+CLICK</b> quick move <b>CTRL+DRAG</b> half <b>DOUBLE-CLICK</b> use <b>1-5</b> to a hotkey <b>ESC</b> close</footer>
+</main>
+
+<div id="ghost" hidden></div>
+<div id="peek"></div>
+<div id="job" hidden><span></span><div class="bar"><i></i></div></div>
+<div id="toasts"></div>
+<div id="blood"></div>
+<script src="app.js"></script>
+</body>
+</html>

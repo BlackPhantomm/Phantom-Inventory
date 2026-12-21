@@ -1,0 +1,9 @@
+# Packaged downloads
+*.zip
+
+# Saved by a server at run time: contains player keys, never commit
+data/
+**/store.json
+
+.DS_Store
+Thumbs.db
