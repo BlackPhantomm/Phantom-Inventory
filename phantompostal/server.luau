@@ -1156,9 +1156,19 @@ end, { help = "Drive mode: drop postals as you drive (admin)", restricted = true
        usage = "/postalsurvey on [spacing] | off" })
 
 register_command("postalgenerate", function(source, args)
+    -- On a new server nothing has been learned yet: say how to get there.
+    if heat_count == 0 then
+        return reply(source, "No traffic learned yet. It learns from players driving around (a sample every "
+            .. (num(AUTO.learn_every, 1, 60) or 4) .. " s), so try again after some play. Or make postals now with "
+            .. "drive mode (/postalsurvey on) or the street sweep in /postaleditor.")
+    end
     local made = from_traffic(num(args[1], 25, 2000), args[2])
     last_batch = made
     changed({ postals = true })
+    if #made == 0 then
+        return reply(source, "No new postals: " .. heat_count .. " places learned, but none passed often enough"
+            .. " yet, or the roads there are already covered. Try /postalgenerate [spacing] 1.")
+    end
     reply(source, #made .. " postals made from traffic (" .. heat_count .. " places learned).")
 end, { help = "Make postals from where players go (admin)", restricted = true,
        usage = "/postalgenerate [spacing] [min visits]" })
@@ -1186,20 +1196,22 @@ register_command("postalreset", function(source)
 end, { help = "Reset postal map to config defaults (admin)", restricted = true })
 
 register_command("postalhelp", function(source)
+    -- The panel cuts lines off at about 44 characters: keep them short.
     panel(source, "Phantom Postal commands", {
-        "/postal <code> - GPS route to that code",
-        "/nearestpostal - your nearest postal, as a card",
-        "/postal nearest, /whereami - the same, in chat",
-        "/zone - the zone you're in",
-        "/postal clear - remove route/marker",
+        "/postal <code> - GPS route there",
+        "/postal clear - take the route off",
+        "/nearestpostal - nearest, as a card",
+        "/whereami - nearest, in chat",
+        "/zone - the region you're in",
         "/postallist - codes near you",
-        "/postalmap all|zone|near|off - how busy your map is",
-        "/postalhide /postalshow - HUD on/off",
-        "/postaleditor - the map editor (admin)",
-        "/postaladd <code>, /postalremove <code> (admin)",
-        "/postalsurvey on|off - drive mode (admin)",
-        "/postalgenerate - postals from traffic (admin)",
-        "/postalexport, /postalreset (admin)",
+        "/postalmap zone|all|near|off",
+        "/postalhide, /postalshow - HUD",
+        "Admins:",
+        "/postaleditor - the map editor",
+        "/postaladd, /postalremove <code>",
+        "/postalsurvey on|off - drive mode",
+        "/postalgenerate - from traffic",
+        "/postalexport, /postalreset",
         "Created by BlckPhantom",
     })
 end, { help = "Phantom Postal commands" })

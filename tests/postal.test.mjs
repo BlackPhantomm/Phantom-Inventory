@@ -136,6 +136,16 @@ await run('drive mode drops a postal each block and asks for its street; undo ta
   } finally { await s.remove(); }
 });
 
+await run('traffic: /postalgenerate on a new server says how to get traffic', async () => {
+  const s = await server();
+  try {
+    const ann = await admin(s);
+    const from = ann.events.length;
+    ann.say('/postalgenerate');
+    await ann.told(/No traffic learned yet/, from);
+  } finally { await s.remove(); }
+});
+
 await run('postals from player traffic land on the roads people use', async () => {
   const s = await server('Config.auto.learn_every = 1');
   try {
