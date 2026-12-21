@@ -377,7 +377,9 @@ local function tick()
     if not x then return end
     local best, d = nearest(x, y)
     zone_tick(best)
-    if mode() == "near" then apply_numbers() end
+    -- "near", and "zone" outside every zone (which shows what is near), follow
+    -- the player; apply_numbers only redraws once they've moved a way.
+    if mode() == "near" or (mode() == "zone" and not (here_zone and zones[here_zone])) then apply_numbers() end
     if dial_on then
         if conf.ui_style == "phantom" and nui_ok() and show_nui(best, d, x, y, heading) then
             -- shown
