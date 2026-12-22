@@ -152,6 +152,25 @@ Config = {
     stashes = {},
     stash = { slots = 50, weight = 200000, reach = 2 },
 
+    -- With the XEL framework on the server there is one inventory, XEL's,
+    -- and this resource shows it: items, sizes and rules come from XEL,
+    -- and `items`, `pockets`, `trunk`, `recipes`, `injuries` and `start`
+    -- here are left alone.
+    xel = {
+        on = true,          -- false: two separate inventories
+        -- Pictures for XEL's items, from ui/art. An item with the same
+        -- name in `items` above has its picture already, and one without
+        -- any shows its first letter.
+        art = {
+            idcard = "id", duffelbag = "duffel", medkit = "bandage", cola = "water", coffee = "water",
+            sandwich = "burger", bread = "burger", machete = "knife",
+            phone_pro = "phone", phone_classic = "phone", phone_edge = "phone", phone_slim = "phone", phone_blue = "phone",
+            ammo_pistol = "ammo", ammo_revolver = "ammo", ammo_smg = "ammo", ammo_rifle = "ammo", ammo_tactical = "ammo",
+            ammo_smallgame = "ammo", ammo_shotgun = "ammo", ammo_sniper = "ammo", ammo_mg = "ammo",
+        },
+        rarity = { duffelbag = "uncommon", medkit = "rare", defib = "rare", goldwatch = "epic" },
+    },
+
     -- Colours of the page.
     colours = {
         main = "#2ee6c8",
@@ -198,5 +217,10 @@ Config = {
         loading = "Your things are still loading.",
         ground_label = "Dropped items",
         press = "[%s] %s",
+        xel_bag = "Put it in your pockets first.",
+        xel_drop = "Drop things here",
+        no_player = "They have no character yet.",
+        unknown_item = "No such item.",
+        not_enough_items = "They don't have that many.",
     },
 }

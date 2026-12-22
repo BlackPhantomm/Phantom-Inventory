@@ -99,6 +99,7 @@
     before.set(key, now);
     if (!it) return `<div class="slot" data-side="${side}" data-slot="${s}"></div>`;
     const c = ['slot', 'item'];
+    if (it.on) c.push('out');
     if (sel && sel.side === side && sel.slot === s) c.push('sel');
     if (!matches(it)) c.push('dim');
     if (was !== undefined && was !== now && shown) c.push('in');
@@ -111,10 +112,11 @@
     const p = b.most ? clamp(b.weight / b.most * 100, 0, 100) : 0;
     const by = new Map(arr(b.items).map((i) => [i.s, i]));
     let cells = '';
+    const bare = st.xel;
     for (let i = 1; i <= b.slots; i++) cells += slot(side, String(i), by.get(String(i)));
     const full = b.weight >= b.most * 0.95 && b.weight > 0 ? 'full' : '';
     el.innerHTML = `<div class="head"><div><div class="t"><small>// ${esc(small)}</small><h2>${esc(title)}</h2></div>` +
-      (b.why ? '' : `<button type="button" class="sort" data-sort="${side}">SORT</button><div class="kg ${full}">${kg(b.weight)} / ${kg(b.most)} KG</div>`) +
+      (b.why || b.ground ? '' : (bare ? '<span></span>' : `<button type="button" class="sort" data-sort="${side}">SORT</button>`) + `<div class="kg ${full}">${kg(b.weight)} / ${kg(b.most)} KG</div>`) +
       `</div><div class="bar ${full}"><i style="width:${p}%"></i></div></div>` +
       (b.why ? `<div class="shut">${esc(b.why)}</div>` : `<div class="scroll"><div class="grid">${cells}</div><div class="thumb"></div></div>`);
     const g = $('.grid', el);
@@ -189,7 +191,7 @@
     const n = clamp(amount == null ? most : amount, 1, most);
     const other = sel.side === 'other';
     const worn = d.g && sel.slot === d.g;
-    const use = d.x || !d.g ? 'Use' : worn ? 'Take off' : 'Wear';
+    const use = it.on ? 'Put away' : d.x || !d.g ? 'Use' : worn ? 'Take off' : 'Wear';
     const each = d.w ? (it.c > 1 ? wt(d.w) + ' each' : wt(weight(it))) : 'nothing';
     el.innerHTML = `<div class="top" style="--r:var(--${rar(it.n)})"><div class="pic">${pic(it.n)}</div><div class="facts"><small>${rar(it.n)}</small><h2>${esc(label(it))}</h2><p>${esc(it.i || d.i || '')}</p>` +
       `<div class="stat"><span>WEIGHT</span>${each}</div>${it.d != null ? `<div class="stat"><span>CONDITION</span>${Math.round(it.d)}%</div>` : `<div class="stat"><span>AMOUNT</span>${d.m ? qty(it) : 'x' + it.c}</div>`}</div></div>` +
@@ -199,15 +201,22 @@
         : `<button type="button" class="btn main" data-do="use" ${d.u ? '' : 'disabled'}>${use}</button><button type="button" class="btn" data-do="give">Give</button><button type="button" class="btn" data-do="split" ${most < 2 ? 'disabled' : ''}>Split</button><button type="button" class="btn" data-do="drop">Drop</button>`) + '</div>' +
       (people ? `<div class="pick"><small>GIVE ${n > 1 ? n + 'x ' : ''}${esc(label(it).toUpperCase())} TO</small><div class="list">${people.length ? people.map((p) => `<button type="button" class="btn" data-give="${p.id}">${esc(p.name)}</button>`).join('') : '<span class="none">Nobody is close enough.</span>'}</div><div class="btns"><button type="button" class="btn" data-do="back">Back</button></div></div>` : '');
   }
+  // XEL keeps no worn things: who they are stands there instead.
+  function drawFacts(f) {
+    const at = [[0, 8], [0, 150], [0, 292], [392, 8], [392, 150], [392, 292]];
+    return [['Cash', f.cash], ['Bank', f.bank], ['Job', f.job, f.grade], ['Hunger', f.hunger, null, 1], ['Thirst', f.thirst, null, 1], ['Armor', st.armour, null, 1]]
+      .map(([t, v, sub, bar], i) => (v == null ? '' : `<div class="gear fact" style="left:${at[i][0]}px;top:${at[i][1]}px"><b>${t}</b><strong>${esc(bar ? Math.round(v) + '%' : v)}</strong>${sub ? `<em>${esc(sub)}</em>` : ''}${bar ? `<div class="bar"><i style="width:${clamp(v, 0, 100)}%"></i></div>` : ''}</div>`)).join('');
+  }
   function draw() {
     if (!st) return;
     $('#left').classList.toggle('nobag', !st.bag);
     box($('#me'), 'me', st.me, st.me.label, st.name);
     if (st.bag) box($('#bag'), 'bag', st.bag, 'Wearing', st.bag.label);
-    else $('#bag').innerHTML = '<div class="nobagtext">No bag on. Wear one to carry more.</div>';
+    else $('#bag').innerHTML = `<div class="nobagtext">${st.xel ? 'A bag shows here when you open your own pockets.' : 'No bag on. Wear one to carry more.'}</div>`;
     box($('#other'), 'other', st.other, 'Near you', st.other ? st.other.label : '');
     const by = new Map(arr(st.me.items).map((i) => [i.s, i]));
-    $('#gear').innerHTML = GEAR.map(([k, t, x, y]) => {
+    document.body.classList.toggle('xel', !!st.xel);
+    $('#gear').innerHTML = st.xel ? drawFacts(st.facts || {}) : GEAR.map(([k, t, x, y]) => {
       const it = by.get(k);
       const p = k === 'backpack' && st.bag ? `<div class="bar" style="--a:var(--amber)"><i style="width:${clamp(st.bag.weight / st.bag.most * 100, 0, 100)}%"></i></div>`
         : k === 'armor' && st.armour ? `<div class="bar"><i style="width:${st.armour}%"></i></div>` : '';
@@ -216,7 +225,7 @@
     const keys = arr(conf.hotkeys);
     $('#hot').innerHTML = [1, 2, 3, 4, 5].map((i) => `<div><div class="key ${by.get('h' + i) ? 'on' : ''}"><b>${esc((keys[i - 1] || i).toString().toUpperCase())}</b>HOTKEY</div>${slot('me', 'h' + i, by.get('h' + i))}</div>`).join('');
     const tabs = st.tabs || {}, kind = st.other && st.other.kind;
-    const list = tabs.glovebox ? [['glovebox', 'Glovebox']] : [['ground', 'Ground'], ['trunk', 'Trunk'], ['stash', 'Stash']];
+    const list = st.xel ? [] : tabs.glovebox ? [['glovebox', 'Glovebox']] : [['ground', 'Ground'], ['trunk', 'Trunk'], ['stash', 'Stash']];
     $('#where').innerHTML = list.map(([k, t]) => `<button type="button" data-look="${k}" class="${kind === k ? 'on' : ''}" ${tabs[k] || kind === k ? '' : 'disabled'}>${esc(t)}</button>`).join('');
     const inv = page === 'inventory';
     $('#gear').hidden = $('#hot').hidden = !inv;
@@ -237,6 +246,7 @@
     draw();
   }
   function turn(by) {
+    if (st && st.xel) return;
     const all = ['inventory', 'health', 'crafting'];
     go(all[(all.indexOf(page) + by + 3) % 3]);
   }
@@ -384,7 +394,7 @@
   document.addEventListener('keydown', (e) => {
     if (!shown) return;
     const k = e.key.toLowerCase();
-    if (k === 'escape' || k === conf.open_key) { e.preventDefault(); return shut(true); }
+    if (k === 'escape' || k === conf.open_key || (k === conf.xel_key && e.target.type !== 'text' && e.target.type !== 'number')) { e.preventDefault(); return shut(true); }
     if (e.target.tagName === 'INPUT' && e.target.type !== 'range') return;
     if (k === 'tab') { e.preventDefault(); return shut(true); }
     if (k === 'q') return turn(-1);
@@ -432,7 +442,7 @@
   function take(m) {
     if (!m || typeof m !== 'object') return;
     if (m.type === 'config') {
-      conf = { open_key: String(m.open_key || 'f2').toLowerCase(), hotkeys: arr(m.hotkeys) };
+      conf = { open_key: String(m.open_key || 'f2').toLowerCase(), hotkeys: arr(m.hotkeys), xel_key: m.xel ? String(m.xel_key || 'i').toLowerCase() : null };
       for (const [k, v] of Object.entries(m.colours || {})) if (VARS[k] && /^#[0-9a-f]{3,8}$/i.test(v)) document.documentElement.style.setProperty(VARS[k], v);
     } else if (m.type === 'items') {
       if (m.first) defs.clear();

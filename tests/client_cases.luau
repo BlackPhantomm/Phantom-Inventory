@@ -4,6 +4,8 @@ local sent, shown, heard, hooks, timers, pages, focus = {}, {}, {}, {}, {}, {}, 
 local keys, clock, labels, hp = {}, 0, {}, 60
 net = { on = function(n, f) heard[n] = f end, emit = function(...) table.insert(sent, { ... }) end }
 on = function(n, f) hooks[n] = f end
+local given = {}
+provide = function(n, f) given[n] = f end
 now = function() return clock end
 set_interval = function(_, f) table.insert(timers, f) end
 me = function() return { id = 1 } end
@@ -18,6 +20,17 @@ SendNUIMessage = function(m) table.insert(shown, m) end
 SetNuiFocus = function(on) focus = on end
 SetNuiFocusKeepInput, SetNuiPersistent = function() end, function() end
 RegisterNUICallback = function(n, f) pages[n] = f end
+
+-- xel_core's client: takes our page when `core` is on.
+local core, asked = false, {}
+call = function(to, name, who, ...)
+    assert(to == "xel_core" and who == "phantominventory")
+    if name == "inventoryScreen" then return core end
+    table.insert(asked, { ... })
+    return true
+end
+XEL = { money = function(n) return "$" .. n end, player = { fullname = "Ann Bell", money = { cash = 20, bank = 300 },
+    metadata = { hunger = 80, thirst = 55 }, job = { label = "Police", grade = { label = "Cadet" } } } }
 
 --CLIENT--
 
@@ -35,6 +48,7 @@ keys.f2 = false
 heard[E .. "state"]({ me = {} })
 assert(last(shown).type ~= "state", "a state shown while closed")
 heard[E .. "state"]({ open = true, me = {} })
+assert(given.isOpen() == true)
 assert(focus and last(shown).health == 30 and last(shown).armour == 50, "open")
 keys["1"] = true hooks.tick()
 assert(#sent == 2, "a hotkey while open")
@@ -43,6 +57,7 @@ local m = last(sent)
 assert(m[2] == "move" and m[5] == "bag" and m[7] == false, "act")
 pages.close({}, function() end)
 assert(not focus and last(sent)[1] == E .. "closed", "closed")
+assert(given.isOpen() == false)
 pages.act({ action = "move", args = {} }, function() end)
 assert(last(sent)[1] == E .. "closed", "act while closed")
 hooks.tick()
@@ -64,3 +79,43 @@ heard[E .. "state"]({ open = true, me = {} })
 hooks.own_died() assert(not focus, "dead and still focused")
 hooks.nui_ready() hooks.resource_stopping()
 print("ok    client.luau: keys, page, labels, effects")
+
+-- With XEL. An older one: its own inventory shows, ours never opens.
+local view = { drop = true, nearby = { { id = 4, name = "Bob" } },
+    player = { label = "Pockets", slots = 30, weight = 900, maxWeight = 30000, items = {
+        { slot = 2, name = "bat", label = "Bat", count = 1, held = true }, { slot = 6, name = "water", label = "Water", count = 4, metadata = { plate = "AB 12" } } } } }
+local bag = { label = "Duffel bag", slots = 40, weight = 0, maxWeight = 50000, items = { { slot = 3, name = "rope", label = "Rope", count = 2 } } }
+local n = #sent
+heard[E .. "config"]({ open_key = "f2", hotkeys = { "1", "2" }, xel = true, xel_key = "i", text = {}, colours = {} })
+assert(given.showInventory(view) == false and not focus, "drawn without XEL's word")
+heard[E .. "pockets"]() keys["1"] = true hooks.tick() keys["1"] = false
+assert(#asked == 0 and #sent == n, "acted with an older XEL")
+-- One that lets us.
+core = true timers[2]()
+heard[E .. "pockets"]() assert(last(asked)[1] == "open")
+keys["2"] = true hooks.tick() keys["2"] = false
+assert(last(asked)[1] == "use" and last(asked)[2] == 2, "quick slot")
+view.other, view.carried = bag, true
+assert(given.showInventory(view) == true and focus and given.isOpen())
+local s = last(shown)
+assert(s.open and s.xel and s.name == "Ann Bell" and s.facts.cash == "$20" and s.facts.job == "Police")
+assert(s.me.slots == 25 and s.me.items[1].s == "h2" and s.me.items[1].on and s.me.items[2].s == "1", "slots")
+assert(s.me.items[2].i:find("AB 12") and s.bag.items[1].s == "3" and s.other.ground and s.other.slots == 15)
+local function act(...) local k = #asked pages.act({ action = (...), args = { select(2, ...) } }, function() end) return #asked > k and table.concat(last(asked), " ") or nil end
+assert(act("move", "me", "1", "me", "h1", 2) == "move player 6 player 1 2", "to a quick slot")
+assert(act("move", "me", "1", "bag", "9", 99) == "move player 6 other 9 4", "to the bag, no more than there is")
+assert(act("move", "me", "1", "other", "7", 1) == "drop 6 1", "on the ground")
+assert(act("move", "bag", "3", "other", "7", 1) == nil and last(shown).type == "toast", "from the bag to the ground")
+assert(act("quick", "bag", "3") == "move other 3 player 0 2" and act("quick", "me", "h2") == "move player 2 other 0 1")
+assert(act("split", "me", "1", 2) == "move player 6 player 7 2" and act("split", "bag", "3", 2) == "move other 3 other 1 1")
+assert(act("use", "me", "h2") == "use 2" and act("give", "me", "1", 3, 4) == "give 6 3 4")
+assert(act("move", "me", "25", "me", "2") == nil and act("move", "me", "x", "me", "2") == nil and act("sort", "me") == nil and act("move") == nil)
+assert(act("people") == nil and last(shown).list[1].name == "Bob")
+-- A trunk beside the pockets.
+view.other, view.carried = { label = "Trunk", slots = 20, weight = 0, maxWeight = 1, items = {} }, nil
+given.showInventory(view) s = last(shown)
+assert(not s.open and not s.bag and s.other.label == "Trunk" and act("move", "me", "1", "other", "7", 1) == "move player 6 other 7 1")
+n = #sent
+pages.close({}, function() end) assert(last(asked)[1] == "close" and not focus and #sent == n, "closed")
+given.showInventory(view) n = #asked given.closeInventory() assert(not focus and #asked == n, "closed by XEL")
+print("ok    client.luau: XEL's inventory on our page")

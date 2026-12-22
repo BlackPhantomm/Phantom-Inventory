@@ -9,9 +9,9 @@ stashes, things on the ground, a health page and crafting. Everything is
 decided by the server, everything is set in one file, and any other script
 can add items, bags and recipes of its own.
 
-Free (MIT). No framework needed.
+Free (MIT). No framework needed, and it works with [XEL](#with-xel).
 
-**Status: 0.9, not yet tried in the game.** See [What is tested](#what-is-tested).
+**Status: 0.10, not yet tried in the game.** See [What is tested](#what-is-tested).
 
 ## What's in it
 
@@ -67,6 +67,30 @@ a picture. For a new one, add it to `files` in `resource.toml` as well. An item
 without a picture shows its first letter.
 
 To see the page without the game, open `ui/index.html?demo=1` in a browser.
+
+## With XEL
+
+XEL has an inventory of its own, which its jobs, shops, trunks and guns work
+with. Two at once would be a mess, so with XEL running there is one: XEL keeps
+the things and Phantom Inventory works on top of it. Nothing to set up.
+
+- **Other scripts** call Phantom Inventory as always. Items, bags, stashes and
+  `onUse` land in XEL, and what XEL's jobs give is seen here. An item XEL has
+  already stays XEL's.
+- **The screen** is this one when XEL lets another resource draw its inventory
+  (`inventoryScreen`). XEL 1.1.0 as released doesn't yet: there XEL's own
+  screen shows, with the same things in it.
+- The items, sizes, recipes, trunks and health page of this config are off: XEL
+  has its own. `xel` in the config holds the pictures for XEL's items.
+- XEL 1.1.0 or later. With an older one scripts can look but not give or take.
+
+`xel = { on = false }` keeps the two apart.
+
+## Scripts that use it
+
+- **Phantom Doorlock** 1.4: keycards open doors, lockpicks are needed, used from
+  the inventory, and can break.
+- **Phantom Postal** 2.1: a GPS item that shows the nearest postal.
 
 ## For other scripts
 
@@ -125,7 +149,8 @@ end)
 | `canCarry(source, name, count?)` | Is there room and weight for it |
 | `getItems(source)` | List of `{slot, inBag, name, count, metadata}` |
 | `setMetadata(source, slot, inBag, metadata)` | Changes one item's own data. `false` takes a value away |
-| `registerItem(name, item)` | Same fields as in the config |
+| `getItem(name)`, `listItems()` | One item's label, weight and so on, and every name with its label |
+| `registerItem(name, item)` | Same fields as in the config. With `fallback = true`, an item the config has already stays as it is |
 | `registerBag(name, item)` | An item with `bag = {slots, weight}` |
 | `registerRecipe(recipe)` | Same fields as in the config |
 | `onUse(name, function(source, item))` | What using it does |
@@ -133,6 +158,12 @@ end)
 | `open(source)`, `close(source)` | The inventory itself |
 | `getBag(source)` | `{name, slots, carries, weight}` or `nil` |
 | `getBody(source)`, `injure(source, part, amount, bleeding?)`, `treat(source)` | The health page |
+
+With XEL, `getBody`, `injure`, `treat`, `getBag`, `registerRecipe` and taking by
+metadata give `nil`. `mode()` says who keeps the things: `"own"` or `"xel"`.
+
+On the player's side there is one: `call("phantominventory", "isOpen")`, to hide
+what your script draws meanwhile.
 
 Metadata the page shows: `label`, `info`, and `durability` (0 to 100). Things
 with different metadata don't stack.
@@ -152,7 +183,12 @@ On a real FasterMP server, with test players that send what a game sends:
 - made-up slots, counts and commands from a cheating game change nothing;
 - 900 random moves by three players at once, then a restart and a killed
   server: nothing appeared and nothing vanished;
-- the page in a real browser against that server.
+- the page in a real browser against that server;
+- Doorlock and Postal with it, started before and after it;
+- XEL 1.1.0 and the newest FasterMP (2026-12-22): one set of things, whoever
+  gives or takes.
+
+[TESTING.md](TESTING.md) is the list for trying it in the game.
 
 **Not checked in the game yet:** the look over the running game, the 1 to 5 and
 F2 keys next to the game's own, floating labels, health and armor effects, which
@@ -171,9 +207,10 @@ Known limits:
 ## Tests
 
 `tests/` holds them. They start a real server and need a FasterMP build and a
-checkout of XEL for its test tools (the inventory itself doesn't use XEL). The
+checkout of XEL for its test tools. The
 first lines of each file say how to run it.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). `phantominventory/xel.luau` is XEL's SDK, unchanged
+(LGPL-3.0-or-later, © the XEL authors).

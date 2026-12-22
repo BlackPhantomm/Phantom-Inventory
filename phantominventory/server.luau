@@ -368,7 +368,8 @@ local function healthy()
 end
 
 local function mine(source)
-    if not ready then return nil end
+    -- With XEL running nobody has anything here: XEL keeps it all.
+    if not ready or Xel.on then return nil end
     local id = my_id(source)
     if not id then return nil end
     local box = boxes[id]
@@ -591,7 +592,7 @@ end
 
 local function send_piles(target)
     local list = {}
-    for id in pairs(piles) do
+    for id in pairs(Xel.on and {} or piles) do
         local box = boxes[id]
         list[#list + 1] = { math.floor(box.at.x * 100) / 100, math.floor(box.at.y * 100) / 100,
             math.floor(box.at.z * 100) / 100, box.zone or 0 }
@@ -1309,6 +1310,7 @@ end
 
 -- Takes and gives in one step: all of it, or nothing.
 local function exchange(source, take, give)
+    if Xel.on then return Xel.exchange(source, take, give) end
     if not ready then return nil, "loading" end
     local me = mine(source)
     if not me then return nil, "no_player" end
@@ -1656,7 +1658,15 @@ net.on(EVENT .. "act", function(source, action, ...)
 end)
 
 if net.limit then net.limit(EVENT .. "open", 5, 2000) end
-net.on(EVENT .. "open", function(source) open_for(source) end)
+net.on(EVENT .. "open", function(source)
+    if not Xel.on then return open_for(source) end
+    -- A stash of ours they stand at, else their pockets, which their own
+    -- game asks XEL for.
+    local at = place(source)
+    local s = at and not at.car and not down(source) and stash_near(at)
+    if s and stash_allowed(source, s) then return Xel.stash(source, s) end
+    net.emit(source, EVENT .. "pockets")
+end)
 net.on(EVENT .. "closed", function(source) close_for(source, true) end)
 
 -- Items go to the page in parts: one message holds 32 KB.
@@ -1666,7 +1676,11 @@ local function send_defs(target)
         net.emit(target, EVENT .. "items", part, first)
         part, first = {}, false
     end
-    for name, d in pairs(defs) do
+    for _, d in ipairs(Xel.on and Xel.defs(defs) or {}) do
+        part[#part + 1] = d
+        if #part >= 50 then send() end
+    end
+    for name, d in pairs(Xel.on and {} or defs) do
         part[#part + 1] = { n = name, l = d.label, w = d.weight, s = d.stack, a = d.art, r = d.rarity, i = d.info,
             g = d.gear, m = d.money, b = d.bag and true or nil,
             u = (d.use or handlers[name] or d.gear) and true or nil,
@@ -1675,7 +1689,7 @@ local function send_defs(target)
     end
     send()
     local list = {}
-    for i, r in ipairs(recipes) do
+    for i, r in ipairs(Xel.on and {} or recipes) do
         list[i] = { m = r.makes, c = r.count, s = r.seconds, n = r.needs, at = r.at and (r.at.label or true) or nil }
     end
     net.emit(target, EVENT .. "recipes", list)
@@ -1687,7 +1701,8 @@ local function hello(source)
     if not ready then return end
     net.emit(source, EVENT .. "config", {
         open_key = cfg.open_key or "f2", hotkeys = cfg.hotkeys or {}, reach = GROUND.reach or 2.5,
-        text = { ground_label = T.ground_label, press = T.press }, colours = cfg.colours or {},
+        text = { ground_label = T.ground_label, press = T.press, xel_bag = T.xel_bag, xel_drop = T.xel_drop },
+        colours = cfg.colours or {}, xel = Xel.on or nil, xel_key = Xel.on and Xel.key() or nil,
     })
     send_defs(source)
     send_piles(source)
@@ -1806,7 +1821,11 @@ local function need(source)
     return me
 end
 
-provide("isReady", function() return ready end)
+provide("isReady", function() return ready and (not Xel.on or XEL.isReady) end)
+
+-- "xel": the things are XEL's and Phantom Inventory shows them. "own"
+-- otherwise.
+provide("mode", function() return Xel.on and "xel" or "own" end)
 
 provide("addItem", function(source, name, count, metadata)
     return exchange(source, nil, { { name = name, count = count or 1, metadata = metadata } })
@@ -1819,17 +1838,20 @@ end)
 provide("exchange", function(source, take, give) return exchange(source, take, give) end)
 
 provide("countItem", function(source, name)
+    if Xel.on then return Xel.count(source, name) end
     local me, why = need(source)
     if not me then return nil, why end
     return count_of(me, name)
 end)
 
 provide("hasItem", function(source, name, count)
+    if Xel.on then return (Xel.count(source, name) or 0) >= (int(count, 1) or 1) end
     local me = need(source)
     return me ~= nil and count_of(me, name) >= (int(count, 1) or 1)
 end)
 
 provide("canCarry", function(source, name, count)
+    if Xel.on then return Xel.can_carry(source, name, count) end
     local me = need(source)
     if not me or not defs[name] then return false end
     local list = own_boxes(me)
@@ -1857,6 +1879,7 @@ provide("canCarry", function(source, name, count)
 end)
 
 provide("getItems", function(source)
+    if Xel.on then return Xel.items(source) end
     local me, why = need(source)
     if not me then return nil, why end
     local out = {}
@@ -1872,6 +1895,7 @@ end)
 -- or anything of your own. nil in `metadata` can't be told from "leave
 -- it", so false takes a value away.
 provide("setMetadata", function(source, slot, in_bag, metadata)
+    if Xel.on then return Xel.metadata(source, slot, metadata) end
     local me, why = need(source)
     if not me then return nil, why end
     local e = in_bag and worn_bag(me) or me
@@ -1888,14 +1912,35 @@ provide("setMetadata", function(source, slot, in_bag, metadata)
     return true
 end)
 
+-- `fallback = true`: only if config.luau has no item of that name, so a
+-- script can bring its items without undoing what the owner wrote.
 provide("registerItem", function(name, def)
+    if type(def) == "table" and def.fallback and cfg.items and cfg.items[name] and defs[name] then return true end
     local ok, why = define(name, def)
     if ok then
         local use = defs[name].use
         if use and use.hash then lethal[tonumber(use.hash, 16) or 0] = use.hash end
         defs_changed = true
+        Xel.register(name, defs[name])
     end
     return ok, why
+end)
+
+-- One item's label, weight and so on, or nil for a name nobody registered.
+provide("getItem", function(name)
+    if Xel.on then return Xel.item(name) end
+    local d = type(name) == "string" and defs[name]
+    if not d then return nil end
+    return { name = name, label = d.label, weight = d.weight, stack = d.stack, rarity = d.rarity,
+        gear = d.gear, info = d.info, bag = d.bag }
+end)
+
+-- Every item, name -> label.
+provide("listItems", function()
+    if Xel.on then return Xel.list() end
+    local out = {}
+    for name, d in pairs(defs) do out[name] = d.label end
+    return out
 end)
 
 provide("registerBag", function(name, def)
@@ -1904,11 +1949,15 @@ provide("registerBag", function(name, def)
     d.bag = d.bag or { slots = d.slots, weight = d.carries }
     if type(d.bag) ~= "table" or not d.bag.slots or not d.bag.weight then return nil, "bad_bag" end
     local ok, why = define(name, d)
-    if ok then defs_changed = true end
+    if ok then
+        defs_changed = true
+        Xel.register(name, defs[name])
+    end
     return ok, why
 end)
 
 provide("registerRecipe", function(r)
+    if Xel.on then return nil, "xel" end
     local ok, why = add_recipe(r)
     if not ok then return nil, why end
     defs_changed = true
@@ -1919,6 +1968,7 @@ provide("onUse", function(name, fn)
     if not word(name) or type(fn) ~= "function" then return nil, "bad_item" end
     handlers[name] = fn
     defs_changed = true
+    Xel.use(name, fn)
     return true
 end)
 
@@ -1930,6 +1980,10 @@ end)
 
 -- Opens a stash for a player wherever the calling script says they may.
 provide("openStash", function(source, id)
+    if Xel.on then
+        if not stashes[id] then return nil, "no_stash" end
+        return Xel.stash(source, stashes[id])
+    end
     local me, why = need(source)
     if not me then return nil, why end
     local s = stashes[id]
@@ -1943,17 +1997,20 @@ provide("openStash", function(source, id)
 end)
 
 provide("open", function(source)
+    if Xel.on then net.emit(source, EVENT .. "pockets") return true end
     if not need(source) then return nil, "loading" end
     open_for(source)
     return views[source] ~= nil
 end)
 
 provide("close", function(source)
+    if Xel.on then net.emit(source, EVENT .. "leave") return true end
     close_for(source)
     return true
 end)
 
 provide("getBag", function(source)
+    if Xel.on then return nil, "xel" end
     local me = need(source)
     local bag = me and worn_bag(me)
     if not bag then return nil end
@@ -1965,7 +2022,10 @@ provide("getBody", function(source)
     return me and me.box.body or nil
 end)
 
-provide("injure", function(source, part, amount, bleeding) return injure(source, part, amount, bleeding) end)
+provide("injure", function(source, part, amount, bleeding)
+    if Xel.on then return nil, "xel" end
+    return injure(source, part, amount, bleeding)
+end)
 
 provide("treat", function(source)
     local me, why = need(source)
@@ -1979,8 +2039,10 @@ end)
 -- Commands
 ----------------------------------------------------------------------
 
-local function staff(source)
+local function staff(source, command)
     if source == 0 or is_admin(source) then return true end
+    -- Our /giveitem stands before XEL's, so XEL's staff may use it too.
+    if Xel.on and Xel.may(source, command) then return true end
     if permission and cfg.admin_ace and permission.allowed(source, cfg.admin_ace) then return true end
     return false
 end
@@ -1991,10 +2053,15 @@ end
 
 local function for_staff(name, help, usage, fn)
     register_command(name, function(source, args)
-        if not staff(source) then return answer(source, say("no_admin")) end
+        if not staff(source, name) then return answer(source, say("no_admin")) end
         if not ready then return answer(source, say("loading")) end
         fn(source, args)
     end, { help = help, usage = usage })
+end
+
+local function label_of(name)
+    local d = Xel.on and Xel.item(name) or def_of(name)
+    return d.label
 end
 
 local function target_of(v)
@@ -2005,10 +2072,10 @@ end
 for_staff("giveitem", "Give a player an item", "/giveitem <id> <item> [count]", function(source, args)
     local id, name, count = target_of(args[1]), args[2], int(args[3] or 1, 1, 1e6)
     if not id then return answer(source, "No such player.") end
-    if not name or not defs[name] then return answer(source, "No such item. /items lists them.") end
+    if not name or not (Xel.on and Xel.item(name) or not Xel.on and defs[name]) then return answer(source, "No such item. /items lists them.") end
     if not count then return answer(source, "Usage: /giveitem <id> <item> [count]") end
     local ok, why = exchange(id, nil, { { name = name, count = count } })
-    answer(source, ok and ("Gave " .. count .. "x " .. def_of(name).label .. " to " .. name_of(id) .. ".") or say(why))
+    answer(source, ok and ("Gave " .. count .. "x " .. label_of(name) .. " to " .. name_of(id) .. ".") or say(why))
 end)
 
 for_staff("takeitem", "Take an item from a player", "/takeitem <id> <item> [count]", function(source, args)
@@ -2016,12 +2083,16 @@ for_staff("takeitem", "Take an item from a player", "/takeitem <id> <item> [coun
     if not id then return answer(source, "No such player.") end
     if not name or not count then return answer(source, "Usage: /takeitem <id> <item> [count]") end
     local ok, why = exchange(id, { { name = name, count = count } })
-    answer(source, ok and ("Took " .. count .. "x " .. def_of(name).label .. " from " .. name_of(id) .. ".") or say(why))
+    answer(source, ok and ("Took " .. count .. "x " .. label_of(name) .. " from " .. name_of(id) .. ".") or say(why))
 end)
 
 for_staff("clearinv", "Empty a player's inventory, the worn bag included", "/clearinv <id>", function(source, args)
     local id = target_of(args[1])
     if not id then return answer(source, "No such player.") end
+    if Xel.on then
+        local ok, why = Xel.clear(id)
+        return answer(source, ok and "Emptied " .. name_of(id) .. "'s pockets." or say(why))
+    end
     local me = mine(id)
     for _, it in pairs(me.box.items) do
         local inside = bag_id(it)
@@ -2038,7 +2109,7 @@ end)
 
 for_staff("items", "List the items", "/items [part of a name]", function(source, args)
     local list = {}
-    for name in pairs(defs) do
+    for name in pairs(Xel.on and Xel.list() or defs) do
         if not args[1] or name:find(args[1]:lower(), 1, true) then list[#list + 1] = name end
     end
     table.sort(list)
@@ -2110,9 +2181,24 @@ local function start()
     ready = true
     local n = 0
     for _ in pairs(defs) do n += 1 end
-    log("Phantom Inventory v0.9.0 ready: " .. n .. " items")
+    log("Phantom Inventory v0.10.0 ready: " .. n .. " items")
     emit(EVENT .. "ready")
     for _, p in ipairs(players()) do hello(p.id) end
+    Xel.start({
+        started = function()
+            for source in pairs(table.clone(views)) do close_for(source) end
+            for source, have in pairs(table.clone(backs)) do
+                pcall(props.detach, have.prop)
+                backs[source] = nil
+            end
+            log("XEL is running: its inventory and this one are one now, with XEL's items")
+            emit(EVENT .. "ready")
+            for _, p in ipairs(players()) do hello(p.id) end
+        end,
+        changed = function(source) changed_at_once[source] = true end,
+        used = function(source, name, metadata) emit(EVENT .. "used", source, name, metadata) end,
+        items = function() defs_changed = true end,
+    })
 end
 
 local function load(after, page)

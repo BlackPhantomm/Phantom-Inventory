@@ -1,7 +1,7 @@
 // What the tests share: a real server with Phantom Inventory on it, another
 // script that uses it, and players.
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join, dirname } from 'node:path';
+import { basename, join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const xel = process.env.XEL;
@@ -27,7 +27,7 @@ if call(INV, "isReady") then register() end
 register_command("t", function(_, args)
     local fn = table.remove(args, 1)
     for i, a in ipairs(args) do
-        if a:sub(1, 1) == "{" then args[i] = json.decode(a) else args[i] = tonumber(a) or a end
+        if a:match("^[{%[]") then args[i] = json.decode(a) else args[i] = tonumber(a) or a end
     end
     local out = table.pack(call(INV, fn, table.unpack(args)))
     print("RESULT " .. json.encode({ out[1] == nil and "nil" or out[1], out[2] == nil and "" or out[2] }))
@@ -56,14 +56,20 @@ register_command("uncar", function(_, args) print("gone " .. tostring(remove_obj
 register_command("lockcar", function(_, args) car_lock(tonumber(args[1]), args[2] == "on") print("lock set") end)
 `;
 
-export async function server(extra = '') {
+// `core`: with XEL. `add`: { folder of a resource: lines for its config }.
+export async function server(extra = '', { core = false, add = {} } = {}) {
   // The harness wants XEL's core there; it goes before the start, as it would
   // keep players without a character in worlds of their own.
   const s = new Server({ ours: ['xel_core'] });
-  rmSync(join(s.dir, 'resources', 'xel_core'), { recursive: true });
+  if (!core) rmSync(join(s.dir, 'resources', 'xel_core'), { recursive: true });
   const to = join(s.dir, 'resources', 'phantominventory');
   cpSync(join(here, '..', 'phantominventory'), to, { recursive: true });
   if (extra) writeFileSync(join(to, 'config.luau'), readFileSync(join(to, 'config.luau'), 'utf8') + '\n' + extra + '\n');
+  for (const [from, lines] of Object.entries(add)) {
+    const dir = join(s.dir, 'resources', basename(from));
+    cpSync(from, dir, { recursive: true });
+    writeFileSync(join(dir, 'config.luau'), readFileSync(join(dir, 'config.luau'), 'utf8') + '\n' + lines + '\n');
+  }
   const helper = join(s.dir, 'resources', 'invhelper');
   mkdirSync(helper);
   writeFileSync(join(helper, 'resource.toml'), 'description = "test"\nserver_scripts = ["server.luau"]\n');
@@ -72,6 +78,7 @@ export async function server(extra = '') {
   await s.start();
   await s.line(/Phantom Inventory v[\d.]+ ready/);
   await s.line(/invhelper\] registered/);
+  if (core) await s.line(/this one are one now/, 20000);
   s.call = async (fn, ...args) => JSON.parse((await s.run(['t', fn, ...args].join(' '), /RESULT (.*)/))[1]);
   return s;
 }
