@@ -278,7 +278,7 @@
     if (!shown) return;
     shown = false;
     endDrag();
-    sel = null; people = null; amount = null; hover = null; page = 'inventory';
+    sel = null; people = null; amount = null; hover = null; click = null; page = 'inventory';
     $('#find').value = '';
     document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.page === page));
     if (document.activeElement) document.activeElement.blur();
@@ -351,6 +351,7 @@
       if (!again) { amount = null; people = null; }
       Sound.play('pick');
       draw();
+      twice(d);
       return;
     }
     if (el) {
@@ -363,12 +364,16 @@
     }
   });
   addEventListener('blur', endDrag);
-  document.addEventListener('dblclick', (e) => {
-    const el = e.target.closest('.slot.item[data-side]');
-    if (!el || e.shiftKey || st.solo) return;
-    if (el.dataset.side === 'other') act('quick', 'other', el.dataset.slot);
-    else act('use', el.dataset.side, el.dataset.slot);
-  });
+  // Two quick clicks on one item, counted here: the first one draws the slot
+  // anew, so the browser never sees two clicks on the same thing.
+  let click = null;
+  function twice(d) {
+    const t = performance.now(), key = d.side + '/' + d.slot + '/' + d.it.n;
+    if (!click || click.key !== key || t - click.at > 450) { click = { key, at: t }; return; }
+    click = null;
+    if (d.side === 'other') act('quick', 'other', d.slot);
+    else act('use', d.side, d.slot);
+  }
   document.addEventListener('contextmenu', (e) => e.preventDefault());
 
   /* ----------------------------------------------------------- clicks */

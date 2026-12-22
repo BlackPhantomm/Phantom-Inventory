@@ -123,4 +123,49 @@ await test('drag, quick move, hotkey, split, give and health in the page', async
   }
 });
 
+// No server here: what the page sends is read as it leaves.
+await test('two quick clicks use an item, two slow ones or two items do not', async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
+    const sent = [];
+    await page.route('**/*', (r) => {
+      const q = r.request(), path = new URL(q.url()).pathname;
+      if (q.method() === 'POST') { sent.push([path.slice(1), JSON.parse(q.postData() || '{}')]); return r.fulfill({ body: '{}' }); }
+      try { return r.fulfill({ contentType: TYPES[path.split('.').pop()] || 'text/html', body: readFileSync(join(ui, path === '/' ? 'index.html' : path)) }); }
+      catch { return r.fulfill({ status: 404, body: '' }); }
+    });
+    await page.goto('http://page.test/');
+    const tell = (m) => page.evaluate((x) => window.postMessage(x, '*'), m);
+    const me = { slots: 30, items: [{ s: '1', n: 'radio', c: 1 }, { s: '2', n: 'water', c: 2 }, { s: 'h1', n: 'radio', c: 1 }] };
+    const state = { type: 'state', open: true, me, other: { kind: 'ground', slots: 30, items: [{ s: '1', n: 'water', c: 1 }] }, health: 80 };
+    await tell({ type: 'config', open_key: 'f2', hotkeys: ['1', '2', '3', '4', '5'] });
+    await tell({ type: 'items', first: true, list: [{ n: 'radio', l: 'Radio', u: true }, { n: 'water', l: 'Water', u: true }] });
+    await tell(state);
+    await page.waitForSelector('.slot.item[data-side=me]');
+    const click = async (side, k) => {
+      const b = await page.locator(`.slot[data-side="${side}"][data-slot="${k}"]`).boundingBox();
+      await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+    };
+    const acts = async () => { await sleep(80); return JSON.stringify(sent.splice(0).filter((e) => e[0] === 'act').map((e) => [e[1].action, ...e[1].args])); };
+    const same = (what, got, want) => { if (got !== JSON.stringify(want)) throw new Error(`${what}: ${got}`); };
+    for (const k of ['1', 'h1']) {
+      await click('me', k); await sleep(120); await click('me', k);
+      same('two quick clicks on ' + k, await acts(), [['use', 'me', k]]);
+      await sleep(600);
+    }
+    await click('other', '1'); await click('other', '1');
+    same('on the ground', await acts(), [['quick', 'other', '1']]);
+    await sleep(600);
+    await click('me', '1'); await sleep(700); await click('me', '1');
+    same('two slow clicks', await acts(), []);
+    await sleep(600);
+    await click('me', '1'); await click('me', '2');
+    same('two items', await acts(), []);
+    await sleep(600);
+    await click('me', '1'); await click('me', '1'); await click('me', '1');
+    same('three clicks use it once', await acts(), [['use', 'me', '1']]);
+  } finally { await browser.close(); }
+});
+
 finish();

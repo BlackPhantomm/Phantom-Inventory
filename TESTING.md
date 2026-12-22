@@ -8,7 +8,7 @@ needed for steps 9 and 10 only.
 1. FasterMP: current `main` or the latest CI build, on your own local server.
 2. Copy the `phantominventory` folder into the server's `resources/`.
 3. In the server console: `refresh`, then `start phantominventory`. It says
-   `Phantom Inventory v0.11.1 ready: 20 items`.
+   `Phantom Inventory v0.11.2 ready: 20 items`.
 4. Join. The commands below go in the server console. `1` is your player number.
 
 ## Run through it
@@ -36,6 +36,13 @@ They can't be tested without the game:
 - Does the page look right over the game (size, sharpness, nothing cut off)?
 - Does the hurt body part match where you were hit?
 - Does the pistol come out in step 6?
+
+## On Linux (PengVIn)
+
+- FasterMP can't tell scripts there that the game's map or pause menu is open, so
+  F2 opens the inventory over them. On Windows it stays closed.
+- PengVIn uses F2 itself, to switch mouse look. Pick another `open_key` in
+  `phantominventory/config.luau`.
 
 ## If something is off
 

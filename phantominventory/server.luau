@@ -2313,7 +2313,7 @@ local function start()
     ready = true
     local n = 0
     for _ in pairs(defs) do n += 1 end
-    log("Phantom Inventory v0.11.1 ready: " .. n .. " items")
+    log("Phantom Inventory v0.11.2 ready: " .. n .. " items")
     emit(EVENT .. "ready")
     for _, p in ipairs(players()) do hello(p.id) end
     Xel.start({
