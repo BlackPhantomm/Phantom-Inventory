@@ -74,6 +74,39 @@ local function make_usable(name)
     end)
 end
 
+-- Who they are to XEL, or nil before they chose a character.
+function Xel.who(source)
+    local p = player_of(source)
+    return p and p.citizenid or nil
+end
+
+-- Why XEL's player can't do anything: "dead", "tied" or nil.
+function Xel.held(source)
+    local p = player_of(source)
+    local meta = p and p.metadata or {}
+    return meta.isDead and "dead" or meta.cuffed and "tied" or nil
+end
+
+Xel.injuries = X.injuries ~= false
+
+function Xel.crafting()
+    return Xel.on and X.crafting ~= false and direct() or nil
+end
+
+-- Whether XEL knows all that a recipe is about.
+function Xel.makes(r)
+    if not Xel.crafting() or not known(r.makes) then return false end
+    for name in pairs(r.needs) do
+        if not known(name) then return false end
+    end
+    return true
+end
+
+-- An item of our own config that XEL lacks.
+function Xel.lend(name, d)
+    if not known(name) and not brought[name] then Xel.register(name, d) end
+end
+
 function Xel.register(name, d)
     brought[name] = d
     if Xel.on then bring(name, d) end
@@ -81,6 +114,7 @@ function Xel.register(name, d)
 end
 
 function Xel.use(name, fn)
+    if not uses[name] then told[name] = nil end
     uses[name] = fn
     if Xel.on then make_usable(name) end
 end
@@ -207,24 +241,42 @@ function Xel.key()
     return type(keys) == "table" and type(keys.inventory) == "string" and keys.inventory or nil
 end
 
--- `hooks`: { started(), changed(source), used(source, name, metadata), items() }
+-- `hooks`: { started(), changed(source), used(source, name, metadata), items(),
+--   treat(source, name, what), loaded(source), revived(source) }
 function Xel.start(hooks)
     bridge = hooks
     if X.on == false or type(XEL) ~= "table" then return end
-    XEL.on("ready", function()
+    local function begin()
         Xel.on = true
         for name, d in pairs(brought) do bring(name, d) end
         for name in pairs(uses) do make_usable(name) end
+        if Xel.injuries then
+            for name, t in pairs(X.treats or {}) do
+                if t.use and known(name) and not uses[name] then
+                    told[name] = true
+                    XEL.registerUsableItem(name, function() end) -- itemUsed below does it
+                end
+            end
+        end
         if not direct() then
             print("[phantominventory] this XEL is older than 1.1.0: other scripts can see items through "
                 .. "Phantom Inventory but not give or take them. Update XEL.")
         end
         bridge.started()
-    end)
+    end
+    XEL.on("ready", begin)
+    -- Restarted beside an XEL that runs, it was ready before we were.
+    if XEL.isReady then begin() end
     XEL.on("playerUpdated", function(p, key)
         if key == "items" and p.source then bridge.changed(p.source) end
     end)
-    XEL.on("itemUsed", function(p, item) bridge.used(p.source, item.name, item.metadata) end)
+    XEL.on("itemUsed", function(p, item)
+        local source, t = p.source, (X.treats or {})[item.name]
+        if t and not uses[item.name] then bridge.treat(source, item.name, t) end
+        bridge.used(source, item.name, item.metadata)
+    end)
+    XEL.on("playerLoaded", function(p) if p.source then bridge.loaded(p.source) end end)
+    XEL.on("playerRevived", function(p) if p.source then bridge.revived(p.source) end end)
     on("xel:sharedUpdated", function(key)
         if key == "items" then bridge.items() end
     end)

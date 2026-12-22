@@ -23,9 +23,13 @@ RegisterNUICallback = function(n, f) pages[n] = f end
 
 -- xel_core's client: takes our page when `core` is on.
 local core, asked = false, {}
+local menu, cleared = false, nil
+json = { encode = function(t) local n = "" for k, v in t do n ..= k .. v end return n end }
 call = function(to, name, who, ...)
     assert(to == "xel_core" and who == "phantominventory")
     if name == "inventoryScreen" then return core end
+    if name == "menuOpen" then return menu end
+    if name == "clearScreen" then cleared = ... return true end
     table.insert(asked, { ... })
     return true
 end
@@ -64,12 +68,12 @@ hooks.tick()
 assert(last(sent)[2] == "hot" and last(sent)[3] == 1, "hotkey")
 heard[E .. "piles"]({ { 1, 0, 0, 0 }, { 8, 0, 0, 0 }, { 400, 0, 0, 0 } })
 heard[E .. "stashes"]({ { id = "a", label = "Lockup", x = 0, y = 5, z = 0, reach = 2 } })
-timers[1]()
+timers[2]()
 local n, near = 0, 0
 for _, d in labels do n += 1 if d.text == "[F2] Dropped items" then near += 1 end end
 assert(n == 3 and near == 1, "labels " .. n .. " " .. near)
 heard[E .. "piles"]({})
-timers[1]()
+timers[2]()
 n = 0 for _ in labels do n += 1 end
 assert(n == 1, "labels taken away")
 heard[E .. "effect"]({ heal = 25 }) assert(hp == 85, "heal")
@@ -91,7 +95,8 @@ assert(given.showInventory(view) == false and not focus, "drawn without XEL's wo
 heard[E .. "pockets"]() keys["1"] = true hooks.tick() keys["1"] = false
 assert(#asked == 0 and #sent == n, "acted with an older XEL")
 -- One that lets us.
-core = true timers[2]()
+heard[E .. "config"]({ open_key = "f2", hotkeys = { "1", "2" }, xel = true, xel_key = "i", xel_health = true, xel_crafting = true, text = {}, colours = {} })
+core = true timers[3]()
 heard[E .. "pockets"]() assert(last(asked)[1] == "open")
 keys["2"] = true hooks.tick() keys["2"] = false
 assert(last(asked)[1] == "use" and last(asked)[2] == 2, "quick slot")
@@ -118,4 +123,36 @@ assert(not s.open and not s.bag and s.other.label == "Trunk" and act("move", "me
 n = #sent
 pages.close({}, function() end) assert(last(asked)[1] == "close" and not focus and #sent == n, "closed")
 given.showInventory(view) n = #asked given.closeInventory() assert(not focus and #asked == n, "closed by XEL")
+-- Crafting and wounds go with it.
+heard[E .. "body"]({ head = 40, torso = 100, bleeding = { head = true } }, { 2 })
+given.showInventory(view)
+assert(last(sent)[1] == E .. "body", "asked for the wounds")
+s = last(shown) assert(s.body.head == 40 and s.here[1] == 2, "wounds on the page")
+n = #asked pages.act({ action = "craft", args = { 3 } }, function() end)
+assert(last(sent)[2] == "craft" and last(sent)[3] == 3 and #asked == n, "craft goes to our server")
+pages.close({}, function() end)
+-- Full health after less of it mends; full health all along doesn't.
+local second = timers[1]
+hp = 200 n = #sent second() assert(#sent == n, "mended without a hit")
+hp = 150 second() second() assert(#sent == n)
+hp = 200 second() assert(last(sent)[1] == E .. "mended")
+heard[E .. "body"]({ head = 100, torso = 100, bleeding = {} }, {})
+n = #sent hp = 150 second() hp = 200 second() assert(#sent == n, "mended the healthy")
 print("ok    client.luau: XEL's inventory on our page")
+
+-- XEL as released: health and crafting on a page of their own.
+core = false timers[3]()
+heard[E .. "config"]({ open_key = "f2", hotkeys = {}, xel = true, xel_health = true, text = {}, colours = {} })
+XEL.player.items = { water = 3, bat = 1, gone = 0 }
+menu = true heard[E .. "pockets"]() assert(not focus, "over a menu of XEL's")
+menu = false n = #asked heard[E .. "pockets"]() s = nil
+for i = #shown, 1, -1 do if shown[i].type == "state" then s = shown[i] break end end
+assert(focus and cleared == true and s.open and s.solo and #asked == n and not s.other)
+assert(#s.me.items == 2 and s.me.items[1].n == "bat" and s.me.items[2].c == 3, "what they carry")
+pages.act({ action = "move", args = { "me", "1", "me", "2", 1 } }, function() end) assert(#asked == n, "moved with nothing to move")
+XEL.player.items.water = 1 second() assert(last(shown).me.items[2].c == 1, "kept up")
+menu = true second() assert(not focus and cleared == false, "XEL needs the screen")
+menu = false heard[E .. "pockets"]() pages.close({}, function() end) assert(not focus and cleared == false and #asked == n, "closed")
+heard[E .. "config"]({ open_key = "f2", hotkeys = {}, xel = true, text = {}, colours = {} })
+heard[E .. "pockets"]() assert(not focus, "nothing to show")
+print("ok    client.luau: health and crafting beside XEL's own inventory")

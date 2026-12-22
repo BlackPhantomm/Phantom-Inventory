@@ -401,6 +401,31 @@ local function mine(source)
     return { id = id, box = box }
 end
 
+-- Whose wounds: with XEL they are the character's, and only someone hurt
+-- has a box for them.
+local function wounds(source)
+    if not Xel.on then return mine(source) end
+    local who = ready and Xel.who(source)
+    if not who then return nil end
+    local id = "hurt:" .. who
+    local box = boxes[id] or { items = {}, known = true }
+    if type(box.body) ~= "table" then box.body = healthy() end
+    if type(box.body.bleeding) ~= "table" then box.body.bleeding = {} end
+    return { id = id, box = box }
+end
+
+local function hurt(body)
+    if next(body.bleeding) then return true end
+    for _, part in ipairs(PARTS) do
+        if (body[part] or 100) < 100 then return true end
+    end
+    return false
+end
+
+local function injuries_on()
+    return INJ.on and (not Xel.on or Xel.injuries)
+end
+
 local function worn_bag(me)
     local it = me.box.items.backpack
     local box, id = bag_box(it)
@@ -846,6 +871,15 @@ local function recipe_place(source, r)
     return at ~= nil and dist({ x = r.at.x, y = r.at.y, z = r.at.z or at.z }, at) <= (r.at.radius or 3)
 end
 
+-- The recipes with a place of their own that can be made where they stand.
+local function here_for(source)
+    local here = {}
+    for i, r in ipairs(recipes) do
+        if r.at and recipe_place(source, r) then here[#here + 1] = i end
+    end
+    return here
+end
+
 local function state(source)
     local me = mine(source)
     if not me then return nil end
@@ -873,10 +907,14 @@ local function state(source)
         out.other.kind = v.kind
         out.tabs = v.tabs
     end
-    for i, r in ipairs(recipes) do
-        if r.at and recipe_place(source, r) then out.here[#out.here + 1] = i end
-    end
+    out.here = here_for(source)
     return out
+end
+
+-- With XEL the page gets the things from XEL's client, and this from here.
+local function send_body(source)
+    local me = wounds(source)
+    if me then net.emit(source, EVENT .. "body", me.box.body, here_for(source)) end
 end
 
 local function show(source, open)
@@ -1379,6 +1417,14 @@ local function bone_tag(name)
     return h % 0xFE8F + 0x170
 end
 
+-- Why someone can't do anything now, or nil. `lying`: only whether they are down.
+local function hindered(source, lying)
+    if down(source) then return "dead" end
+    local why = Xel.on and Xel.held(source)
+    if why == "tied" and lying then return nil end
+    return why or nil
+end
+
 local bones = {}
 for part, names in pairs({
     head = { "SKEL_Head", "SKEL_Neck0", "SKEL_Neck1" },
@@ -1394,11 +1440,13 @@ end
 
 local function body_changed(source, me)
     touch(me.id)
-    show(source)
+    if not Xel.on then return show(source) end
+    boxes[me.id] = hurt(me.box.body) and me.box or nil
+    send_body(source)
 end
 
 local function injure(source, part, amount, bleeds)
-    local me = mine(source)
+    local me = wounds(source)
     if not me then return nil, "no_player" end
     local body = me.box.body
     if body[part] == nil or part == "bleeding" then return nil, "bad_part" end
@@ -1416,7 +1464,7 @@ on("impact", function(from, hit)
         local me = mine(from)
         if me and not carried(me, lethal[hit.weapon]) then return false end
     end
-    if INJ.on and target and hit.kind ~= "push" and player(target) then
+    if injuries_on() and target and hit.kind ~= "push" and player(target) then
         local damage = num(hit.damage, 0) or 0
         if damage > 0 then
             -- A hit whose place the game didn't say counts for the body.
@@ -1429,10 +1477,10 @@ on("impact", function(from, hit)
 end)
 
 set_interval(math.max(1, INJ.bleed_every or 15) * 1000, function()
-    if not INJ.on or not ready then return end
+    if not injuries_on() or not ready then return end
     for _, p in ipairs(players()) do
-        local me = mine(p.id)
-        if me and next(me.box.body.bleeding) and not down(p.id) then
+        local me = wounds(p.id)
+        if me and next(me.box.body.bleeding) and not hindered(p.id, true) then
             net.emit(p.id, EVENT .. "effect", { bleed = num(INJ.bleed_damage, 0, 100) or 2 })
         end
     end
@@ -1504,6 +1552,34 @@ on("weapons:ammo", function(id, hash, ok)
     end
 end)
 
+local function treat(source, me, use)
+    if not use.stops_bleeding and not num(use.treats, 0) then return end
+    local body = me.box.body
+    if use.stops_bleeding then body.bleeding = {} end
+    for _, part in ipairs(PARTS) do body[part] = math.min(100, body[part] + (num(use.treats, 0) or 0)) end
+    body_changed(source, me)
+end
+
+-- One of XEL's items that is good for wounds, used. XEL has taken those it
+-- can use by itself; the others are taken here, once it is done.
+local function xel_treat(source, name, t)
+    local me = wounds(source)
+    if not me or not injuries_on() then return end
+    if not t.use then return treat(source, me, t) end
+    local who = Xel.who(source)
+    if not hurt(me.box.body) then return tell(source, say("not_hurt")) end
+    if busy[source] then return tell(source, say("busy")) end
+    local why = hindered(source)
+    if why then return tell(source, say(why)) end
+    wait_for(source, num(t.seconds, 0, 600) or 0, Xel.item(name).label, function()
+        local now_me = Xel.who(source) == who and wounds(source)
+        if not now_me or hindered(source) or not hurt(now_me.box.body) then return end
+        local ok, bad = Xel.exchange(source, { { name = name, count = 1 } }, {})
+        if not ok then return tell(source, say(bad == "not_enough_items" and "missing" or bad)) end
+        treat(source, now_me, t)
+    end)
+end
+
 local function effects(source, me, e, slot, name)
     local use = def_of(name).use or {}
     local consume = int(use.consume, 0, 1000) or 0
@@ -1518,12 +1594,7 @@ local function effects(source, me, e, slot, name)
         return
     end
     if consume > 0 and not use_up(source, e, slot, consume) then return end
-    local body = me.box.body
-    if use.stops_bleeding then body.bleeding = {} end
-    if num(use.treats, 0) then
-        for _, part in ipairs(PARTS) do body[part] = math.min(100, body[part] + use.treats) end
-    end
-    if use.stops_bleeding or use.treats then body_changed(source, me) end
+    treat(source, me, use)
     if use.heal or use.armour then
         if use.heal and anticheat and anticheat.note_heal then pcall(anticheat.note_heal, source) end
         net.emit(source, EVENT .. "effect", { heal = num(use.heal, 0), armour = num(use.armour, 0) })
@@ -1621,19 +1692,24 @@ end
 function acts.craft(source, me, index)
     index = int(index, 1, #recipes)
     local r = index and recipes[index]
-    if not r then return nil, "gone" end
+    if not r or Xel.on and not Xel.makes(r) then return nil, "gone" end
     if busy[source] then return nil, "busy" end
     if not recipe_place(source, r) then return nil, "not_here" end
+    local who = Xel.on and Xel.who(source)
     local take = {}
     for name, count in pairs(r.needs) do
-        if count_of(me, name) < count then return nil, "missing" end
+        if (Xel.on and Xel.count(source, name) or me and count_of(me, name) or 0) < count then return nil, "missing" end
         take[#take + 1] = { name = name, count = count }
     end
-    return wait_for(source, r.seconds, def_of(r.makes).label, function()
+    local label = Xel.on and Xel.item(r.makes).label or def_of(r.makes).label
+    return wait_for(source, r.seconds, label, function()
+        -- With XEL they may be tied up by now, or someone else.
+        if Xel.on and Xel.who(source) ~= who then return end
+        local held = hindered(source)
+        if held then return tell(source, say(held)) end
         if not recipe_place(source, r) then return tell(source, say("not_here")) end
         local ok, why = exchange(source, take, { { name = r.makes, count = r.count } })
-        if not ok then return tell(source, say(why)) end
-        local label = def_of(r.makes).label
+        if not ok then return tell(source, say(why == "not_enough_items" and "missing" or why)) end
         tell(source, say("made", r.count > 1 and r.count .. "x " .. label or label), "ok")
         emit(EVENT .. "crafted", source, r.makes, r.count)
     end)
@@ -1651,6 +1727,16 @@ net.on(EVENT .. "act", function(source, action, ...)
     if type(action) ~= "string" then return end
     local fn = acts[action]
     if not fn then return end
+    if Xel.on then
+        -- XEL does the rest.
+        if action ~= "craft" then return end
+        if not Xel.who(source) then return tell(source, say("loading")) end
+        local why = hindered(source)
+        local ok = false
+        if not why then ok, why = acts.craft(source, nil, (...)) end
+        if not ok then tell(source, say(why or "cant_go")) end
+        return
+    end
     local me = mine(source)
     if not me then return tell(source, say("loading")) end
     if not views[source] and not ALWAYS[action] then return end
@@ -1681,6 +1767,18 @@ net.on(EVENT .. "open", function(source)
     if s and stash_allowed(source, s) then return Xel.stash(source, s) end
     net.emit(source, EVENT .. "pockets")
 end)
+-- Their page opens, with XEL.
+if net.limit then net.limit(EVENT .. "body", 5, 2000) end
+net.on(EVENT .. "body", function(source) if Xel.on then send_body(source) end end)
+-- Their health is full again: a medic, a hospital or a first aid kit of
+-- XEL's. Only their own wounds hang on it.
+if net.limit then net.limit(EVENT .. "mended", 2, 5000) end
+net.on(EVENT .. "mended", function(source)
+    local me = Xel.on and wounds(source)
+    if not me or hindered(source, true) or not hurt(me.box.body) then return end
+    me.box.body = healthy()
+    body_changed(source, me)
+end)
 net.on(EVENT .. "closed", function(source) close_for(source, true) end)
 
 -- Items go to the page in parts: one message holds 32 KB.
@@ -1703,8 +1801,8 @@ local function send_defs(target)
     end
     send()
     local list = {}
-    for i, r in ipairs(Xel.on and {} or recipes) do
-        list[i] = { m = r.makes, c = r.count, s = r.seconds, n = r.needs, at = r.at and (r.at.label or true) or nil }
+    for i, r in ipairs(recipes) do
+        if not Xel.on or Xel.makes(r) then list[#list + 1] = { i = i, m = r.makes, c = r.count, s = r.seconds, n = r.needs, at = r.at and (r.at.label or true) or nil } end
     end
     net.emit(target, EVENT .. "recipes", list)
 end
@@ -1715,14 +1813,16 @@ local function hello(source)
     if not ready then return end
     net.emit(source, EVENT .. "config", {
         open_key = cfg.open_key or "f2", hotkeys = cfg.hotkeys or {}, reach = GROUND.reach or 2.5,
-        text = { ground_label = T.ground_label, press = T.press, xel_bag = T.xel_bag, xel_drop = T.xel_drop },
+        text = { ground_label = T.ground_label, press = T.press, xel_bag = T.xel_bag, xel_drop = T.xel_drop, pockets = T.pockets },
         colours = cfg.colours or {}, xel = Xel.on or nil, xel_key = Xel.on and Xel.key() or nil,
+        xel_health = Xel.on and injuries_on() and true or nil, xel_crafting = Xel.on and Xel.crafting() or nil,
     })
     send_defs(source)
     send_piles(source)
     send_stashes(source)
     local me = mine(source)
     if me then dress(source, me) end
+    if Xel.on then send_body(source) end
 end
 
 if net.limit then net.limit(EVENT .. "hello", 4, 10000) end
@@ -1750,7 +1850,8 @@ end)
 
 on("player_respawned", function(p)
     dead[p.id] = nil
-    local me = mine(p.id)
+    -- XEL can lift someone who is still down: playerRevived says when not.
+    local me = not (Xel.on and Xel.held(p.id) == "dead") and wounds(p.id)
     if me then
         me.box.body = healthy()
         body_changed(p.id, me)
@@ -1827,6 +1928,13 @@ end)
 ----------------------------------------------------------------------
 -- For other scripts: call("phantominventory", name, ...)
 ----------------------------------------------------------------------
+
+local function need_body(source)
+    if not ready then return nil, "loading" end
+    local me = type(source) == "number" and wounds(source)
+    if not me then return nil, "no_player" end
+    return me
+end
 
 local function need(source)
     if not ready then return nil, "loading" end
@@ -1970,10 +2078,21 @@ provide("registerBag", function(name, def)
     return ok, why
 end)
 
+-- What recipes name and XEL doesn't have goes to XEL as it is here.
+local function bring_recipes()
+    if not Xel.crafting() then return end
+    for _, r in ipairs(recipes) do
+        if defs[r.makes] then Xel.lend(r.makes, defs[r.makes]) end
+        for name in pairs(r.needs) do
+            if defs[name] then Xel.lend(name, defs[name]) end
+        end
+    end
+end
+
 provide("registerRecipe", function(r)
-    if Xel.on then return nil, "xel" end
     local ok, why = add_recipe(r)
     if not ok then return nil, why end
+    if Xel.on then bring_recipes() end
     defs_changed = true
     return true
 end)
@@ -2032,17 +2151,16 @@ provide("getBag", function(source)
 end)
 
 provide("getBody", function(source)
-    local me = need(source)
+    local me = need_body(source)
     return me and me.box.body or nil
 end)
 
 provide("injure", function(source, part, amount, bleeding)
-    if Xel.on then return nil, "xel" end
     return injure(source, part, amount, bleeding)
 end)
 
 provide("treat", function(source)
-    local me, why = need(source)
+    local me, why = need_body(source)
     if not me then return nil, why end
     me.box.body = healthy()
     body_changed(source, me)
@@ -2195,7 +2313,7 @@ local function start()
     ready = true
     local n = 0
     for _ in pairs(defs) do n += 1 end
-    log("Phantom Inventory v0.10.1 ready: " .. n .. " items")
+    log("Phantom Inventory v0.11.0 ready: " .. n .. " items")
     emit(EVENT .. "ready")
     for _, p in ipairs(players()) do hello(p.id) end
     Xel.start({
@@ -2205,6 +2323,7 @@ local function start()
                 pcall(props.detach, have.prop)
                 backs[source] = nil
             end
+            bring_recipes()
             log("XEL is running: its inventory and this one are one now, with XEL's items")
             emit(EVENT .. "ready")
             for _, p in ipairs(players()) do hello(p.id) end
@@ -2212,6 +2331,15 @@ local function start()
         changed = function(source) changed_at_once[source] = true end,
         used = function(source, name, metadata) emit(EVENT .. "used", source, name, metadata) end,
         items = function() defs_changed = true end,
+        treat = xel_treat,
+        loaded = send_body,
+        revived = function(source)
+            dead[source] = nil
+            local me = wounds(source)
+            if not me or not hurt(me.box.body) then return end
+            me.box.body = healthy()
+            body_changed(source, me)
+        end,
     })
 end
 

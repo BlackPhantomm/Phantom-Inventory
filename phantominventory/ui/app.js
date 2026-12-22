@@ -173,11 +173,12 @@
     const here = arr(st.here);
     $('#craft').innerHTML = recipes.map((r, i) => {
       const needs = Object.entries(r.n || {});
-      const near = !r.at || here.includes(i + 1);
+      const no = r.i || i + 1; // its number on the server
+      const near = !r.at || here.includes(no);
       const ok = near && !job && needs.every(([n, c]) => have(n) >= c);
       return `<div class="rec"><div class="slot item" style="--r:var(--${rar(r.m)})">${inner({ n: r.m, c: r.c })}</div><div class="mk"><h3>${esc(def(r.m).l)}<small>${r.s} s${r.at ? ' · ' + esc(r.at === true ? 'at its place' : r.at) : ''}</small></h3><div class="needs">` +
         needs.map(([n, c]) => `<span class="${have(n) >= c ? '' : 'no'}">${esc(def(n).l)} ${have(n)}/${c}</span>`).join('') +
-        `</div></div><button type="button" class="btn main" data-craft="${i + 1}" ${ok ? '' : 'disabled'}>MAKE</button></div>`;
+        `</div></div><button type="button" class="btn main" data-craft="${no}" ${ok ? '' : 'disabled'}>MAKE</button></div>`;
     }).join('') || '<div class="shut">Nothing to make on this server.</div>';
     $('#craft').scrollTop = top;
   }
@@ -216,6 +217,11 @@
     box($('#other'), 'other', st.other, 'Near you', st.other ? st.other.label : '');
     const by = new Map(arr(st.me.items).map((i) => [i.s, i]));
     document.body.classList.toggle('xel', !!st.xel);
+    document.body.classList.toggle('solo', !!st.solo);
+    const all = pages();
+    if (!all.includes(page)) page = all[0] || 'inventory';
+    document.querySelectorAll('.tabs button').forEach((b) => { b.hidden = !all.includes(b.dataset.page); b.classList.toggle('on', b.dataset.page === page); });
+    $('#nav').hidden = all.length < 2 && page === 'inventory';
     $('#gear').innerHTML = st.xel ? drawFacts(st.facts || {}) : GEAR.map(([k, t, x, y]) => {
       const it = by.get(k);
       const p = k === 'backpack' && st.bag ? `<div class="bar" style="--a:var(--amber)"><i style="width:${clamp(st.bag.weight / st.bag.most * 100, 0, 100)}%"></i></div>`
@@ -233,6 +239,7 @@
     $('#vitals').hidden = page !== 'health';
     $('#craft').hidden = page !== 'crafting';
     drawBody();
+    if (conf.xel_key && !conf.health) { $('#marks').innerHTML = ''; $('#hurtdot').hidden = true; }
     if (page === 'health') drawVitals();
     if (page === 'crafting') drawCraft();
     drawCard();
@@ -245,10 +252,15 @@
     Sound.play('pick');
     draw();
   }
+  // With XEL the server can switch two of them off, and without XEL's leave
+  // to draw the inventory (`solo`) that one is XEL's.
+  function pages() {
+    if (!st || !st.xel) return ['inventory', 'health', 'crafting'];
+    return [!st.solo && 'inventory', conf.health && 'health', conf.crafting && 'crafting'].filter(Boolean);
+  }
   function turn(by) {
-    if (st && st.xel) return;
-    const all = ['inventory', 'health', 'crafting'];
-    go(all[(all.indexOf(page) + by + 3) % 3]);
+    const all = pages();
+    if (all.length > 1) go(all[(all.indexOf(page) + by + all.length) % all.length]);
   }
 
   /* ------------------------------------------------------ open, close */
@@ -303,7 +315,7 @@
     const el = e.target.closest('.slot.item[data-side]');
     if (!el) return;
     const it = itemAt(el.dataset.side, el.dataset.slot);
-    if (!it) return;
+    if (!it || st.solo) return;
     e.preventDefault();
     if (document.activeElement) document.activeElement.blur();
     drag = { side: el.dataset.side, slot: el.dataset.slot, it, x: e.clientX, y: e.clientY, half: e.ctrlKey, shift: e.shiftKey, on: false };
@@ -353,7 +365,7 @@
   addEventListener('blur', endDrag);
   document.addEventListener('dblclick', (e) => {
     const el = e.target.closest('.slot.item[data-side]');
-    if (!el || e.shiftKey) return;
+    if (!el || e.shiftKey || st.solo) return;
     if (el.dataset.side === 'other') act('quick', 'other', el.dataset.slot);
     else act('use', el.dataset.side, el.dataset.slot);
   });
@@ -400,7 +412,7 @@
     if (k === 'q') return turn(-1);
     if (k === 'e') return turn(1);
     const spot = hover || sel;
-    if (/^[1-5]$/.test(k) && spot && !drag && itemAt(spot.side, spot.slot)) { act('move', spot.side, spot.slot, 'me', 'h' + k); Sound.play('put'); }
+    if (/^[1-5]$/.test(k) && !st.solo && spot && !drag && itemAt(spot.side, spot.slot)) { act('move', spot.side, spot.slot, 'me', 'h' + k); Sound.play('put'); }
   });
 
   /* ------------------------------------------------ over the game */
@@ -442,7 +454,7 @@
   function take(m) {
     if (!m || typeof m !== 'object') return;
     if (m.type === 'config') {
-      conf = { open_key: String(m.open_key || 'f2').toLowerCase(), hotkeys: arr(m.hotkeys), xel_key: m.xel ? String(m.xel_key || 'i').toLowerCase() : null };
+      conf = { open_key: String(m.open_key || 'f2').toLowerCase(), hotkeys: arr(m.hotkeys), health: !!m.health, crafting: !!m.crafting, xel_key: m.xel ? String(m.xel_key || 'i').toLowerCase() : null };
       for (const [k, v] of Object.entries(m.colours || {})) if (VARS[k] && /^#[0-9a-f]{3,8}$/i.test(v)) document.documentElement.style.setProperty(VARS[k], v);
     } else if (m.type === 'items') {
       if (m.first) defs.clear();

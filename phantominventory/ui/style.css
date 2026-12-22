@@ -228,8 +228,10 @@ body.open #peek { opacity: 0; }
 @keyframes bleed { 20% { opacity: .7; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
 
-/* With XEL: one page, and who you are around the body. */
-.xel #nav, .xel #where { visibility: hidden; }
+/* With XEL: who you are stands around the body. */
+.xel #where { visibility: hidden; }
+/* XEL shows the inventory itself: health and crafting are left. */
+.solo #right, .solo #bag, .solo footer { visibility: hidden; }
 .fact strong { display: block; font-size: 20px; line-height: 24px; white-space: nowrap; }
 .fact em { display: block; font-style: normal; font-size: 12px; opacity: .65; }
 .slot.out { box-shadow: inset 0 0 0 1px var(--teal); }

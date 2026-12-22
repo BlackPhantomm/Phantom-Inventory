@@ -61,10 +61,13 @@ end
 -- With XEL running its server keeps the things, and its client hands us
 -- what to show and takes what the player does (`inventoryScreen` and
 -- `inventoryAct`). An XEL without those shows its own inventory: then
--- `drawing` stays false and this page is never opened.
+-- `drawing` stays false, and our key opens this page for health and
+-- crafting alone (`solo`).
 local NAME = "phantominventory"
 local drawing = false
 local seen = nil          -- XEL's last view
+local solo = false
+local wounds, here = nil, {}
 
 local function xel(name, ...)
     local ok, out = pcall(call, "xel_core", name, NAME, ...)
@@ -77,9 +80,11 @@ end
 
 local function shut(tell)
     if open and tell then
-        if conf.xel then xel("inventoryAct", "close") else net.emit(EVENT .. "closed") end
+        if not conf.xel then net.emit(EVENT .. "closed")
+        elseif not solo then xel("inventoryAct", "close") end
     end
-    open = false
+    if solo then xel("clearScreen", false) end
+    open, solo = false, false
     seen = nil
     release_focus()
     page({ type = "close" })
@@ -88,7 +93,7 @@ end
 -- What a page needs before anything is shown.
 local function prime()
     page({ type = "config", colours = conf.colours, open_key = conf.open_key, hotkeys = conf.hotkeys,
-        xel = conf.xel, xel_key = conf.xel_key })
+        xel = conf.xel, xel_key = conf.xel_key, health = conf.xel_health, crafting = conf.xel_crafting })
     for i, part in ipairs(defs) do page({ type = "items", list = part, first = i == 1 }) end
     page({ type = "recipes", list = recipes })
 end
@@ -100,7 +105,7 @@ net.on(EVENT .. "config", function(c)
     got_config = true
     if open then shut(true) end
     page({ type = "config", colours = conf.colours, open_key = conf.open_key, hotkeys = conf.hotkeys,
-        xel = conf.xel, xel_key = conf.xel_key })
+        xel = conf.xel, xel_key = conf.xel_key, health = conf.xel_health, crafting = conf.xel_crafting })
     claim()
 end)
 
@@ -182,7 +187,7 @@ end
 local function show_xel(first)
     local v = seen
     local s = { open = first or nil, name = XEL and XEL.player and XEL.player.fullname or "", xel = true,
-        me = box_of(v.player, true), facts = facts(), tabs = {}, here = {} }
+        me = box_of(v.player, true), facts = facts(), tabs = {}, here = here, body = wounds }
     if v.other and v.carried then s.bag = box_of(v.other)
     elseif v.other then s.other = box_of(v.other) end
     if not s.other then
@@ -192,12 +197,80 @@ local function show_xel(first)
     show(s)
 end
 
+-- Without XEL's things on our page: what they carry, to look at only.
+local function show_solo(first)
+    local p = XEL and XEL.player
+    if not p then return shut(false) end
+    local items = {}
+    for name, c in pairs(list_of(p.items)) do
+        if type(c) == "number" and c > 0 then items[#items + 1] = { n = name, c = c } end
+    end
+    table.sort(items, function(a, b) return a.n < b.n end)
+    for i, it in ipairs(items) do it.s = tostring(i) end
+    local s = { open = first or nil, solo = true, xel = true, name = p.fullname or "", tabs = {}, here = here, body = wounds,
+        me = { label = conf.text.pockets or "Pockets", slots = math.max(15, #items), most = 0, weight = 0, items = items, ground = true } }
+    show(s)
+end
+
+local function open_solo()
+    if open or not page_ok or not (conf.xel_health or conf.xel_crafting) or not (XEL and XEL.player) then return end
+    -- Something of XEL's is up, or another script has the screen.
+    if xel("menuOpen") or not xel("clearScreen", true) then return end
+    open, solo = true, true
+    take_focus()
+    show_solo(true)
+    net.emit(EVENT .. "body")
+end
+
+net.on(EVENT .. "body", function(body, places)
+    if type(body) ~= "table" then return end
+    wounds, here = body, list_of(places)
+    if not open or not conf.xel then return end
+    if solo then show_solo() elseif seen then show_xel() end
+end)
+
+local function hurt()
+    if not wounds then return false end
+    if next(list_of(wounds.bleeding)) then return true end
+    for part, v in pairs(wounds) do
+        if type(v) == "number" and v < 100 then return true end
+    end
+    return false
+end
+
+-- Full health again after less of it, whoever gave it: the wounds are gone.
+local low, carried = false, nil
+set_interval(1000, function()
+    if solo then
+        if xel("menuOpen") then return shut(false) end
+        xel("clearScreen", true) -- it forgets after a while
+        local n = json and XEL and XEL.player and json.encode(XEL.player.items) or nil
+        if n ~= carried then show_solo() end
+        carried = n
+    end
+    if not conf.xel or not conf.xel_health or not hurt() or not (ped and ped.health and ped.max_health) then
+        low = false
+        return
+    end
+    local ok, h, most = pcall(function() return ped.health(), ped.max_health() end)
+    if not ok or type(h) ~= "number" or type(most) ~= "number" or most <= 0 then return end
+    if h < most then low = true
+    elseif low then
+        low = false
+        net.emit(EVENT .. "mended")
+    end
+end)
+
 if provide then
     pcall(provide, "showInventory", function(view)
         if not drawing or type(view) ~= "table" or type(view.player) ~= "table" then return false end
+        if solo then shut(false) end
         local first = not open
         seen, open = view, true
-        if first then take_focus() end
+        if first then
+            take_focus()
+            net.emit(EVENT .. "body")
+        end
         show_xel(first)
         return true
     end)
@@ -227,6 +300,7 @@ local function xel_item(side, n)
 end
 
 local function xel_act(action, a1, a2, a3, a4, a5)
+    if action == "craft" then return net.emit(EVENT .. "act", "craft", a1) end
     if not seen then return end
     if action == "people" then
         return page({ type = "people", list = list_of(seen.nearby) })
@@ -267,7 +341,10 @@ local function xel_act(action, a1, a2, a3, a4, a5)
     end
 end
 
-net.on(EVENT .. "pockets", function() if drawing and not open then xel("inventoryAct", "open") end end)
+net.on(EVENT .. "pockets", function()
+    if open then return end
+    if drawing then xel("inventoryAct", "open") elseif conf.xel then open_solo() end
+end)
 net.on(EVENT .. "leave", function() if conf.xel and open then shut(true) end end)
 
 net.on(EVENT .. "close", function() shut(false) end)

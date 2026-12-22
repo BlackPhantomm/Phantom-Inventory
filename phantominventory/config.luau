@@ -162,10 +162,19 @@ Config = {
 
     -- With the XEL framework on the server there is one inventory, XEL's,
     -- and this resource shows it: items, sizes and rules come from XEL,
-    -- and `items`, `pockets`, `trunk`, `recipes`, `injuries` and `start`
-    -- here are left alone.
+    -- and `items`, `pockets`, `trunk` and `start` here are left alone.
+    -- `recipes` and `injuries` count there too.
     xel = {
         on = true,          -- false: two separate inventories
+        crafting = true,    -- false: no crafting with XEL
+        injuries = true,    -- false: no wounds or bleeding with XEL
+        -- XEL's items that are good for wounds. `use`: XEL has no use of
+        -- its own for it, so Phantom Inventory makes it usable and takes
+        -- one. Full health, however they get it, mends everything.
+        treats = {
+            bandage = { stops_bleeding = true, treats = 15, seconds = 4, use = true },
+            medkit = { stops_bleeding = true, treats = 100 },
+        },
         -- Pictures for XEL's items, from ui/art. An item with the same
         -- name in `items` above has its picture already, and one without
         -- any shows its first letter.
@@ -208,6 +217,8 @@ Config = {
         gone = "That's not there any more.",
         busy = "You're already doing something.",
         dead = "Not while you're down.",
+        tied = "Not with your hands tied.",
+        not_hurt = "You're not hurt.",
         in_car = "Not in a car.",
         locked = "It's locked.",
         no_use = "You can't use that.",
@@ -229,6 +240,7 @@ Config = {
         xel_drop = "Drop things here",
         no_player = "They have no character yet.",
         unknown_item = "No such item.",
+        old_xel = "That needs XEL 1.1.0 or newer.",
         not_enough_items = "They don't have that many.",
     },
 }

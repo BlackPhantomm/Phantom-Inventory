@@ -11,7 +11,7 @@ can add items, bags and recipes of its own.
 
 Free (MIT). No framework needed, and it works with [XEL](#with-xel).
 
-**Status: 0.10, not yet tried in the game.** See [What is tested](#what-is-tested).
+**Status: 0.11, not yet tried in the game.** See [What is tested](#what-is-tested).
 
 ## What's in it
 
@@ -81,10 +81,17 @@ the things and Phantom Inventory works on top of it. Nothing to set up.
   in it. This one shows, bags, trunks and stashes too, once XEL has a small
   change that lets another resource draw its inventory. It isn't in a XEL
   release yet. To use it now, see below.
-- The items, sizes, trunks, recipes and injuries of this config are off: XEL's
-  own items, sizes and trunks count. `xel` in the config holds the pictures for XEL's items.
+- **Crafting** uses XEL's items and the `recipes` of this config. XEL has scrap
+  metal, but as released nothing hands it out: sell or give it somewhere, or
+  change the recipes. `crafting = false` turns it off.
+- **Health**: hits hurt the part they land on, and it can bleed. A bandage stops
+  a bleed, and full health mends everything, from a first aid kit, a medic or a
+  hospital. `treats` says what helps, `injuries = false` turns it off.
+- Without the change below, the open key (F2) shows health and crafting on a
+  page of their own, beside XEL's inventory.
+- The items, sizes and trunks of this config are off: XEL's own count. `xel` in
+  the config holds these settings, and the pictures for XEL's items.
 - XEL 1.1.0 or later. With an older one scripts can look but not give or take.
-- Crafting and the health page don't work with XEL yet.
 
 `xel = { on = false }` keeps the two apart.
 
@@ -184,7 +191,7 @@ end)
 | `getBag(source)` | `{name, slots, carries, weight}` or `nil` |
 | `getBody(source)`, `injure(source, part, amount, bleeding?)`, `treat(source)` | The health page |
 
-With XEL, `getBody`, `injure`, `treat`, `getBag`, `registerRecipe` and taking by
+With XEL, `getBag` and taking by
 metadata give `nil`. `mode()` says who keeps the things: `"own"` or `"xel"`.
 
 On the player's side there is one: `call("phantominventory", "isOpen")`, to hide
@@ -211,7 +218,7 @@ On a real FasterMP server, with test players that send what a game sends:
 - the page in a real browser against that server;
 - Doorlock and Postal with it, started before and after it;
 - XEL 1.1.0, 1.1.1 and the newest FasterMP (2026-12-22): one set of things, whoever
-  gives or takes.
+  gives or takes, with crafting, wounds and bleeding.
 
 [TESTING.md](TESTING.md) is the list for trying it in the game.
 

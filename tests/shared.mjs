@@ -27,7 +27,7 @@ if call(INV, "isReady") then register() end
 register_command("t", function(_, args)
     local fn = table.remove(args, 1)
     for i, a in ipairs(args) do
-        if a:match("^[{%[]") then args[i] = json.decode(a) else args[i] = tonumber(a) or a end
+        if a:match("^[{%[]") then args[i] = json.decode(a) else args[i] = a == "true" or tonumber(a) or a end
     end
     local out = table.pack(call(INV, fn, table.unpack(args)))
     print("RESULT " .. json.encode({ out[1] == nil and "nil" or out[1], out[2] == nil and "" or out[2] }))

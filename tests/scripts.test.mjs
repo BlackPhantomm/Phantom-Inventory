@@ -277,4 +277,97 @@ await test('with XEL there is one inventory, XEL\'s: every call and both scripts
   } finally { await s.remove(); }
 });
 
+await test('crafting and wounds with XEL', async () => {
+  const s = await server(`Config.injuries.bleed_every = 1
+Config.recipes[1].seconds = 0.5 Config.recipes[2].seconds = 0.8
+table.insert(Config.recipes, { makes = "tonic", count = 1, seconds = 0.2, needs = { water = 1 }, at = { x = 100, y = 200, z = 30, radius = 3, label = "Bench" } })
+table.insert(Config.recipes, { makes = "nothing_such", needs = { water = 1 } })
+Config.items.tonic = { label = "Tonic", weight = 100, stack = 5 }
+Config.xel.treats.bandage.seconds = 0.3`, { core: true });
+  try {
+    const bob = await s.join('Bob', AT);
+    await sleep(500);
+    await bob.hello();
+    // Nothing for someone who chose no character.
+    let from = bob.events.length;
+    bob.emit(E + 'act', 'craft', 1);
+    await bob.next(E + 'toast', () => true, 8000, from);
+    eq((await s.call('injure', bob.id, 'head', 50))[0], 'nil', 'hurt with no character');
+    await bob.create('Bob', 'Test');
+    await sleep(500);
+    bob.emit(E + 'hello');
+    const recipes = (await bob.next(E + 'recipes', (a) => a[0].length === 4, 8000, 0)).args[0];
+    eq(recipes.map((r) => r.m), ['bandage', 'lockpick', 'repairkit', 'tonic'], 'recipes');
+    const conf = (await bob.next(E + 'config', () => true, 8000, 0)).args[0];
+    yes(conf.xel_health && conf.xel_crafting, 'both on');
+    const has = (n) => bob.data.items[n] || 0;
+    const give = async (n, c) => { const want = has(n) + c; eq((await s.call('addItem', bob.id, n, c))[0], true, 'give ' + n); await until(n, () => has(n) === want); };
+    const craft = async (i) => { from = bob.events.length; bob.emit(E + 'act', 'craft', i); return (await bob.next(E + 'toast', () => true, 8000, from)).args; };
+    const start = has('water');
+    await give('scrap', 3); await give('water', 3);
+    eq((await craft(1))[0], 'ok', 'a bandage made');
+    await until('bandages', () => has('bandage') === 2 && has('scrap') === 2 && has('water') === start + 2);
+    // Twice at once: one is made. Not enough: nothing goes.
+    from = bob.events.length;
+    bob.emit(E + 'act', 'craft', 2); bob.emit(E + 'act', 'craft', 2);
+    await until('lockpicks', () => has('lockpick') === 2);
+    await sleep(900);
+    eq([has('lockpick'), has('scrap')], [2, 0], 'made once');
+    eq((await craft(2))[0], 'error', 'made of nothing');
+    // Given away while it is made: nothing comes of it.
+    await give('scrap', 2);
+    from = bob.events.length;
+    bob.emit(E + 'act', 'craft', 2);
+    await sleep(200);
+    eq((await s.call('removeItem', bob.id, 'scrap', 1))[0], true, 'taken meanwhile');
+    eq((await bob.next(E + 'toast', () => true, 8000, from)).args[0], 'error', 'made without the scrap');
+    eq([has('lockpick'), has('scrap')], [2, 1], 'nothing changed');
+    // Ours that XEL lacked, at its place. Rubbish does nothing.
+    eq((await craft(4))[0], 'ok', 'tonic');
+    await until('the tonic', () => has('tonic') === 1);
+    for (const x of [5, 0, -1, 1.5, 'x', {}, null, 99]) bob.emit(E + 'act', 'craft', x);
+    await sleep(500);
+    bob.emit(E + 'act', 'drop', 'me', '1');
+
+    // Wounds.
+    const body = () => last(bob, E + 'body')[0];
+    eq((await s.call('injure', bob.id, 'left_arm', 60, 'true'))[0], true, 'injure');
+    eq((await s.call('injure', bob.id, 'head', 10))[0], true, 'injure');
+    await until('told', () => last(bob, E + 'body') && body().left_arm === 40 && body().head === 90 && (body().bleeding.left_arm === true || body().bleeding.left_arm));
+    await bob.next(E + 'effect', (a) => a[0].bleed === 2, 8000, 0);
+    // Kept through a restart of the resource.
+    await sleep(1500);
+    await s.run('restart phantominventory', /this one are one now/);
+    await sleep(500);
+    from = bob.events.length;
+    bob.emit(E + 'body');
+    eq((await bob.next(E + 'body', () => true, 8000, from)).args[0].left_arm, 40, 'kept');
+    // XEL's bandage, which XEL has no use for: one is taken, once it is on.
+    const slot = async (n) => (await s.call('getItems', bob.id))[0].find((i) => i.name === n).slot;
+    bob.emit('xel:inv:open'); await sleep(300);
+    bob.emit('xel:inv:use', Number(await slot('bandage')));
+    await until('the bleeding to stop', () => body().left_arm === 55 && !Object.keys(body().bleeding).length);
+    await until('one bandage', () => has('bandage') === 1);
+    eq(body().head, 100, 'no more than whole');
+    // XEL's first aid kit is taken by XEL, and mends it all.
+    await give('medkit', 1);
+    await sleep(600);
+    bob.emit('xel:inv:use', Number(await slot('medkit')));
+    await until('whole', () => body().left_arm === 100 && has('medkit') === 0);
+    // Not hurt: the bandage stays.
+    await sleep(600);
+    from = bob.events.length;
+    bob.emit('xel:inv:use', Number(await slot('bandage')));
+    await bob.next(E + 'toast', (a) => /not hurt/.test(a[1]), 8000, from);
+    eq(has('bandage'), 1, 'a bandage for nothing');
+    // Their game says their health is full again.
+    await s.call('injure', bob.id, 'torso', 50);
+    await until('hurt', () => body().torso === 50);
+    bob.emit(E + 'mended');
+    await until('mended', () => body().torso === 100);
+    eq((await s.call('getBody', bob.id))[0].torso, 100, 'body');
+    clean(s);
+  } finally { await s.remove(); }
+});
+
 finish();
