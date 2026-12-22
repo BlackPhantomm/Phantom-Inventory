@@ -232,7 +232,31 @@ local function client_settings()
         zone_banner = setting("zone_banner"),
         gps_route = cfg.gps_route ~= false,
         text = cfg.text or {},
+        need_gps = type(cfg.gps) == "table" and cfg.gps.item ~= nil and cfg.gps.needed == true,
     }
+end
+
+----------------------------------------------------------------------
+-- The GPS item (Phantom Inventory, optional)
+----------------------------------------------------------------------
+
+local INV = "phantominventory"
+local GPS = type(cfg.gps) == "table" and cfg.gps.item and cfg.gps or nil
+local told_gps = {}       -- source -> what their game was last told
+
+local function has_gps(source)
+    if source == 0 or not GPS or not GPS.needed or not call then return true end
+    -- nil: no inventory here. While it loads, nobody has one yet.
+    if call(INV, "isReady") == nil then return true end
+    return call(INV, "hasItem", source, GPS.item) == true
+end
+
+local function push_gps(source, again)
+    if not GPS or not GPS.needed then return end
+    local has = has_gps(source)
+    if told_gps[source] == has and not again then return end
+    told_gps[source] = has
+    net.emit(source, EVENT .. "gps", has)
 end
 
 -- The map goes in chunks (a net message is capped at 1 MiB).
@@ -272,7 +296,17 @@ local function panel(id, title, lines)
     end
 end
 
-on("player_joined", function(p) push_map(p.id) end)
+on("player_joined", function(p)
+    push_gps(p.id, true)
+    push_map(p.id)
+end)
+
+-- For commands: true, or tells them they need one.
+local function gps_or_say(source)
+    if has_gps(source) then return true end
+    reply(source, cfg.text and cfg.text.need_gps or "You need a GPS for that.")
+    return false
+end
 
 ----------------------------------------------------------------------
 -- Who may edit
@@ -993,8 +1027,7 @@ end
 
 -- /nearestpostal: a notification card in the player's game (their
 -- game adds the street it is on).
-register_command("nearestpostal", function(source)
-    if source == 0 then return reply(0, "Players only.") end
+local function nearest_card(source)
     local best, line, d, z = nearest_line(source)
     if not best then return reply(source, line) end
     local x, y = where(source)
@@ -1003,6 +1036,11 @@ register_command("nearestpostal", function(source)
         dir = compass(best.x - x, best.y - y), zone = z and z.name or nil,
         color = z and z.color or nil,
     })
+end
+
+register_command("nearestpostal", function(source)
+    if source == 0 then return reply(0, "Players only.") end
+    if gps_or_say(source) then nearest_card(source) end
 end, { help = "Your nearest postal, as a notification" })
 
 register_command("postal", function(source, args)
@@ -1012,6 +1050,7 @@ register_command("postal", function(source, args)
         reply(source, "Postal route cleared.")
         return
     end
+    if not gps_or_say(source) then return end
     if arg == "nearest" then return say_nearest(source) end
     local code = tonumber(arg)
     if not code_ok(code) then
@@ -1030,7 +1069,7 @@ register_command("postal", function(source, args)
 end, { help = "GPS route to a postal code, or nearest/clear",
        usage = "/postal <code> | nearest | clear" })
 
-register_command("whereami", function(source) say_nearest(source) end,
+register_command("whereami", function(source) if gps_or_say(source) then say_nearest(source) end end,
     { help = "Nearest postal code and distance" })
 
 register_command("zone", function(source)
@@ -1248,7 +1287,37 @@ on("player_left", function(p)
     if not id then return end
     survey[id] = nil
     last_seen[id] = nil
+    told_gps[id] = nil
 end)
 
-log_console("Phantom Postal v2.0.0 ready. Created by BlckPhantom. " .. #postals .. " postal code(s), "
+----------------------------------------------------------------------
+-- Phantom Inventory
+----------------------------------------------------------------------
+
+if GPS then
+    local function join_inventory()
+        call(INV, "registerItem", GPS.item, {
+            label = GPS.label or "GPS", weight = GPS.weight or 250, art = "gps",
+            rarity = GPS.rarity, gear = "gadget", info = "Shows the nearest postal.", fallback = true,
+        })
+        call(INV, "onUse", GPS.item, function(source)
+            -- The card would be behind the inventory.
+            call(INV, "close", source)
+            nearest_card(source)
+            return false
+        end)
+        for _, p in ipairs(players() or {}) do push_gps(p.id) end
+    end
+    on("phantominventory:ready", join_inventory)
+    if call and call(INV, "isReady") then join_inventory() end
+    if GPS.needed then
+        on("phantominventory:changed", function(source) push_gps(source) end)
+        -- The inventory can start or stop without a word.
+        set_interval(5000, function()
+            for _, p in ipairs(players() or {}) do push_gps(p.id) end
+        end)
+    end
+end
+
+log_console("Phantom Postal v2.1.0 ready. Created by BlckPhantom. " .. #postals .. " postal code(s), "
     .. #zones .. " zone(s), " .. #blips .. " blip(s)")

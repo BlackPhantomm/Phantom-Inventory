@@ -61,6 +61,17 @@ Config = {
         zones_after = true,
     },
 
+    -- With Phantom Inventory running: a GPS item players can carry and
+    -- wear in the Gadget slot. Using it shows the nearest postal.
+    gps = {
+        item = "gps",          -- nil: no item
+        label = "GPS", weight = 250, rarity = "rare",
+        -- true: the HUD, the numbers on the map, /postal and
+        -- /nearestpostal only work for players who carry one. Without
+        -- Phantom Inventory everyone has them, whatever this says.
+        needed = false,
+    },
+
     -- Valid postal code range.
     code_min = 1,
     code_max = 99999,
@@ -81,5 +92,6 @@ Config = {
         entering = "Entering",
         nearest = "Nearest postal",
         arrived = "Arrived at postal %s.",
+        need_gps = "You need a GPS for that.",
     },
 }

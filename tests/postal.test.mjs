@@ -22,7 +22,7 @@ async function server(extra = '') {
   if (extra) writeFileSync(join(to, 'config.luau'), readFileSync(join(to, 'config.luau'), 'utf8') + '\n' + extra + '\n');
   writeFileSync(join(s.dir, 'server.toml'), 'empty_world = true\n');
   await s.start();
-  await s.line(/Phantom Postal v2\.0\.0 ready/);
+  await s.line(/Phantom Postal v[\d.]+ ready/);
   return s;
 }
 
@@ -232,7 +232,7 @@ await run('the map picture lines up, refuses nonsense, unpins, and stays after a
     }
     const lines = s.lines.length;
     await s.run('restart phantompostal');
-    await s.line(/Phantom Postal v2\.0\.0 ready/, 10000, lines);
+    await s.line(/Phantom Postal v[\d.]+ ready/, 10000, lines);
     r = await act(ann, 'open');
     const mi = r.data.settings.map_image;
     if (!mi || mi.x0 !== -2000 || mi.y0 !== 1500 || mi.m !== 4) throw new Error(JSON.stringify(mi));
@@ -251,7 +251,7 @@ await run('postals, zones, blips and settings stay after a restart', async () =>
     await act(ann, 'settings', { map_mode: 'near', spread: 500 });
     const from = s.lines.length;
     await s.run('restart phantompostal');
-    await s.line(/Phantom Postal v2\.0\.0 ready.*5 postal code\(s\), 1 zone\(s\), 1 blip\(s\)/, 10000, from);
+    await s.line(/Phantom Postal v[\d.]+ ready.*5 postal code\(s\), 1 zone\(s\), 1 blip\(s\)/, 10000, from);
     const r = await act(ann, 'open');
     if (r.data.settings.map_mode !== 'near' || r.data.settings.spread !== 500) throw new Error(JSON.stringify(r.data.settings));
   } finally { await s.remove(); }

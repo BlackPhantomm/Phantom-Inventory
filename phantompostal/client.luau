@@ -28,6 +28,10 @@ local numbers_key = nil
 local near_center = nil
 local editor_open = false
 local sweeping = false
+local has_gps = nil       -- what the server said, when a GPS is needed
+local covered = false     -- the inventory is up: nothing over it
+
+local function gps_ok() return not conf.need_gps or has_gps == true end
 
 local function say(key, ...)
     local s = (conf.text and conf.text[key]) or key
@@ -263,7 +267,7 @@ end
 -- Which postals this player's map shows: all, their zone's, or the
 -- ones near them. Called when that set can have changed, not each tick.
 local function apply_numbers(force)
-    if not conf.map_numbers or mode() == "off" or #postals == 0 then return clear_numbers() end
+    if not conf.map_numbers or not gps_ok() or mode() == "off" or #postals == 0 then return clear_numbers() end
     if type(map) ~= "table" or type(map.numbers) ~= "function" then return end
     local m = mode()
     -- Zone mode outside every zone (or with none made yet) shows what is
@@ -362,7 +366,7 @@ local function zone_tick(best)
     maybe_zone, maybe_n = nil, 0
     if mode() == "zone" then apply_numbers() end
     local zone = z and zones[z]
-    if zone and conf.zone_banner and not editor_open then
+    if zone and conf.zone_banner and not editor_open and not covered then
         if nui_ok() then
             grow_for(4)
             page({ type = "banner", title = say("entering"), name = zone.name, color = zone.color })
@@ -380,7 +384,7 @@ local function tick()
     -- "near", and "zone" outside every zone (which shows what is near), follow
     -- the player; apply_numbers only redraws once they've moved a way.
     if mode() == "near" or (mode() == "zone" and not (here_zone and zones[here_zone])) then apply_numbers() end
-    if dial_on then
+    if dial_on and gps_ok() and not covered then
         if conf.ui_style == "phantom" and nui_ok() and show_nui(best, d, x, y, heading) then
             -- shown
         else
@@ -400,6 +404,21 @@ local function tick()
         end
     end
 end
+
+local function hide_hud()
+    hide_nui()
+    last_text = nil
+    pcall(ui.hide, "hud")
+end
+
+-- Phantom Inventory fills the screen: the HUD steps aside for it.
+set_interval(100, function()
+    if not call then return end
+    local up = call("phantominventory", "isOpen") == true
+    if up == covered then return end
+    covered = up
+    if up then hide_hud() else tick() end
+end)
 
 local timer = nil
 local function start_timer()
@@ -467,6 +486,22 @@ net.on(EVENT .. "dial", function(on)
     last_text = nil
     last_nui_key = nil
     if dial_on then tick() else hide_nui() pcall(ui.hide, "hud") end
+end)
+
+net.on(EVENT .. "gps", function(has)
+    if has_gps == has then return end
+    has_gps = has == true
+    if not gps_ok() then
+        hide_hud()
+        if target then
+            target = nil
+            release_route()
+            apply_marks()
+        end
+    else
+        tick()
+    end
+    apply_numbers(true)
 end)
 
 net.on(EVENT .. "mapmode", function(m)

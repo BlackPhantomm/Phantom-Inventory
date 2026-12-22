@@ -104,6 +104,9 @@ the editor shows the picture; players' maps are the game's own.
 - the GPS route;
 - the `auto` block: traffic learning, spacing, first code, zone size;
 - the code range;
+- `gps`: with Phantom Inventory, a GPS item. Using it shows the nearest postal.
+  `needed = true` makes the HUD, the numbers on the map, /postal and
+  /nearestpostal work only for players who carry one;
 - the texts players read, to translate them.
 
 Settings changed in the editor's Settings tab are saved on the server and win
@@ -119,7 +122,7 @@ call("phantompostal", "zone_at", x, y)         --> the region's name, or nil
 
 ## Testing status
 
-v2.0.0.
+v2.1.0.
 
 **Checked:**
 
@@ -132,7 +135,8 @@ v2.0.0.
   - auto zones and renumbering;
   - the blip icon list and cap;
   - the map picture placement;
-  - saving across a restart.
+  - saving across a restart;
+  - the GPS item, with Phantom Inventory alone and with XEL.
 - The page, in a browser:
   - every editor tab, the HUD, banner and card;
   - an empty map;
@@ -145,6 +149,8 @@ F9/console errors and they'll get fixed.
 
 ## Changelog
 
+- **v2.1.0.** The GPS item for Phantom Inventory. The HUD steps aside while the
+  inventory is open.
 - **v2.0.0.**
   - The map editor, with postals, zones and blips.
   - Postals made from traffic, drive mode or a street sweep.
