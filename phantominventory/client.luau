@@ -458,7 +458,24 @@ local function busy_elsewhere()
     return false
 end
 
+-- FasterMP can take the mouse and keys back from an open page (Esc held for a
+-- second, the server browser). The page would stay up with nothing left that
+-- closes it, so it closes as well.
+local lost = nil
+local function keys_lost()
+    if not open or type(IsNuiFocused) ~= "function" or IsNuiFocused() then
+        lost = nil
+        return false
+    end
+    lost = lost or now()
+    return now() - lost > 0.5
+end
+
 on("tick", function()
+    if keys_lost() then
+        lost = nil
+        return shut(true)
+    end
     if not page_ok or open or not got_config or busy_elsewhere() then return end
     if pressed(conf.open_key or "f2") then
         if now() - asked > 0.4 then

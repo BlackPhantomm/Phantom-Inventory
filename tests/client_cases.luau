@@ -18,6 +18,7 @@ health = { set = function(n) hp = n return n end }
 armour = { get = function() return 50, 100 end, set = function() end }
 SendNUIMessage = function(m) table.insert(shown, m) end
 SetNuiFocus = function(on) focus = on end
+IsNuiFocused = function() return focus end
 SetNuiFocusKeepInput, SetNuiPersistent = function() end, function() end
 RegisterNUICallback = function(n, f) pages[n] = f end
 
@@ -70,6 +71,15 @@ IsTitleOverlayOpen = function() return true end
 local quiet = #sent hooks.tick() keys.f2 = true clock += 5 hooks.tick() keys.f2 = false
 assert(#sent == quiet, "a key behind the map")
 IsTitleOverlayOpen = nil
+-- The keyboard and mouse taken back from outside (Esc held, the browser over
+-- it): the page goes too, or nothing could close it any more.
+heard[E .. "state"]({ open = true, me = {} })
+clock += 5 hooks.tick() clock += 5 hooks.tick() assert(given.isOpen(), "closed with the keys still ours")
+focus = false hooks.tick() clock += 0.1 hooks.tick() assert(given.isOpen(), "closed over one frame")
+focus = true hooks.tick() clock += 5 hooks.tick() focus = false hooks.tick() clock += 0.1 hooks.tick()
+assert(given.isOpen(), "the wait did not start over")
+clock += 1 hooks.tick()
+assert(not given.isOpen() and last(shown).type == "close" and last(sent)[1] == E .. "closed", "stuck without the keys")
 heard[E .. "piles"]({ { 1, 0, 0, 0 }, { 8, 0, 0, 0 }, { 400, 0, 0, 0 } })
 heard[E .. "stashes"]({ { id = "a", label = "Lockup", x = 0, y = 5, z = 0, reach = 2 } })
 timers[2]()

@@ -165,6 +165,11 @@ await test('two quick clicks use an item, two slow ones or two items do not', as
     await sleep(600);
     await click('me', '1'); await click('me', '1'); await click('me', '1');
     same('three clicks use it once', await acts(), [['use', 'me', '1']]);
+    // The mouse alone can close it, for when the keys don't reach the page.
+    if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, 'close.png') });
+    await page.locator('#shut').click();
+    await sleep(80);
+    if (await page.locator('#stage').isVisible() || sent.at(-1)?.[0] !== 'close') throw new Error('the X does not close it');
   } finally { await browser.close(); }
 });
 

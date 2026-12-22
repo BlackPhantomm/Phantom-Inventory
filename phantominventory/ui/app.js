@@ -381,6 +381,7 @@
     const b = e.target.closest('button');
     if (!b) return;
     const d = b.dataset;
+    if (d.shut) return shut(true);
     if (d.page) return go(d.page);
     if (d.sort) { Sound.play('put'); return act('sort', d.sort); }
     if (d.look) { Sound.play('pick'); if (sel && sel.side === 'other') sel = null; return act('look', d.look); }
