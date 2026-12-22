@@ -1,0 +1,282 @@
+From 7a894c01d0b5b37ff57bb48e5206e45d85a7ab3d Mon Sep 17 00:00:00 2001
+From: BlckPhantom <61260288+BlackPhantomm@users.noreply.github.com>
+Date: Tue, 22 Dec 2026 00:44:25 +0000
+Subject: [PATCH] Let another resource draw the inventory (inventoryScreen)
+
+---
+ CHANGELOG.md                             |  2 +
+ docs/dev/contracts.md                    |  5 ++
+ docs/xel_core/client/functions.md        | 44 +++++++++++++
+ resources/xel_core/client/page.luau      | 78 +++++++++++++++++++++++-
+ resources/xel_core/server/inventory.luau |  1 +
+ tests/client_cases.luau                  | 43 +++++++++++++
+ 6 files changed, 171 insertions(+), 2 deletions(-)
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index a681394..20abc79 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -1,6 +1,8 @@
+ # Changelog
+ 
+ ## Unreleased
++- Another resource can draw the inventory: `call("xel_core", "inventoryScreen", "my_inventory")` in the player's game.
++  What is in it, and every rule about it, stays XEL's. When that resource stops, XEL's own inventory is back by itself.
+ 
+ ## 1.1.0 - 2026-12-21
+ - Fixed: a vehicle bought at a dealership without a `vehiclespawn` place was made in front of the buyer, often indoors,
+diff --git a/docs/dev/contracts.md b/docs/dev/contracts.md
+index 31f9625..b188dd9 100644
+--- a/docs/dev/contracts.md
++++ b/docs/dev/contracts.md
+@@ -96,6 +96,11 @@ milliseconds (10000 at most), and the list waits out of sight until it is there;
+ accent}`, `joined` true once the world was in sight since joining (the character list in its scene, or the character
+ where they play).
+ 
++In the player's game, `call("xel_core", "inventoryScreen", name)` says that the resource `name` draws the inventory, for 3
++seconds. `xel:client:inventory` then goes to it with `call(name, "showInventory", view)`, and comes to the core's own page if
++that doesn't answer `true`. `inventoryAct` brings back what the player did, and `call(name, "closeInventory")` takes its page off.
++See [an inventory of your own look](../xel_core/client/functions.md#an-inventory-of-your-own-look).
++
+ ## 4. The player mirror
+ 
+ ```
+diff --git a/docs/xel_core/client/functions.md b/docs/xel_core/client/functions.md
+index c17cb7f..a1b0172 100644
+--- a/docs/xel_core/client/functions.md
++++ b/docs/xel_core/client/functions.md
+@@ -48,6 +48,50 @@ resource, and say it again at least every three seconds: if your script stops, e
+ 
+ Menus, forms and messages still show. The game's own mini-map does too: FasterMP has no way to hide it.
+ 
++## An inventory of your own look
++
++Your resource can draw the inventory in place of XEL's page. What is in it, the weights, who may reach what: all of that
++stays with XEL's server, so nothing can appear or vanish by it. In a client script:
++
++```lua
++local function mine()
++	-- true: the inventory is yours. false: another resource has it. nil: an older xel_core, leave it to XEL.
++	return call("xel_core", "inventoryScreen", "my_inventory") == true
++end
++mine()
++set_interval(1000, mine)
++
++provide("showInventory", function(view)
++	SendNUIMessage({ inventory = view }) -- take the focus the first time
++	return true -- anything else: XEL shows its own
++end)
++
++provide("closeInventory", function()
++	-- XEL needs the screen, or they can't reach it any more: take yours off
++end)
++```
++
++Say `inventoryScreen` at least every three seconds: if your script stops, XEL's own inventory is back by itself. It is also
++what a player with a gamepad gets.
++
++`view` is `{ player, other?, carried?, nearby, drop? }`. `player` and `other` are `{ label, slots, weight, maxWeight, items }`,
++an item is `{ slot, name, label, count, weight, description?, usable, drawn?, held?, metadata? }`. `carried`: `other` is the bag they
++wear. `nearby`: who can be given something, `{ id, name }`. `drop`: things can be put on the ground. It comes again, whole, after
++every change.
++
++What the player does on your page goes back with `call("xel_core", "inventoryAct", "my_inventory", what, ...)`:
++
++| `what` | Arguments |
++|---|---|
++| `"open"` | |
++| `"close"` | when they closed your page |
++| `"move"` | `from, fromSlot, to, toSlot, count`, with `"player"` or `"other"`. `toSlot` 0: wherever it fits |
++| `"use"` | `slot`. Also with nothing open, for a key of your own |
++| `"give"` | `slot, count, player` |
++| `"drop"`, `"destroy"` | `slot, count` |
++
++`true`: it was sent. The server decides, and the next `view` shows what became of it.
++
+ ## Not over XEL's menus
+ 
+ A page of your own drawn on the left of the screen would cover XEL's menus, and they it. A client script can ask whether a
+diff --git a/resources/xel_core/client/page.luau b/resources/xel_core/client/page.luau
+index a4f5453..e88cdea 100644
+--- a/resources/xel_core/client/page.luau
++++ b/resources/xel_core/client/page.luau
+@@ -128,13 +128,68 @@ function Page.hide(action: string, message)
+ 	focus()
+ end
+ 
++-- Another resource draws the inventory in place of this page. As with clearScreen, it says so again at least every
++-- three seconds and is forgotten otherwise: then the inventory is this page's again.
++local painter, painter_until = nil, 0
++local painted = false -- what they have open is on its page
++local function painting(): boolean
++	return painter ~= nil and now() < painter_until
++end
++
++-- Off its page too, when something here needs the player.
++local function unpaint()
++	if painted then
++		painted = false
++		pcall(call, painter, "closeInventory")
++		net.emit("xel:inv:close")
++	end
++end
++
++local ACTS = { move = true, use = true, give = true, drop = true, destroy = true }
++if type(provide) == "function" then
++	provide("inventoryScreen", function(name)
++		if type(name) ~= "string" or name == "" or #name > 64 or (painter ~= name and painting()) then
++			return false
++		end
++		painter, painter_until = name, now() + 3
++		return true
++	end)
++	-- What the player did on its page. The server checks it all, as it does for ours.
++	provide("inventoryAct", function(name, what, ...)
++		if name ~= painter or not painting() then
++			return false
++		end
++		if not painted and (what == "open" or what == "use") then
++			-- The pockets, or a key for one thing in them, as our own key would: only with nothing on the screen.
++			if XEL.player and not Body.down and not Page.isOpen() and not Page.clear() then
++				net.emit("xel:inv:" .. what, ...)
++				return true
++			end
++		elseif painted and what == "close" then
++			painted = false
++			net.emit("xel:inv:close")
++			return true
++		elseif painted and ACTS[what] then
++			net.emit("xel:inv:" .. what, ...)
++			return true
++		end
++		return false
++	end)
++	-- It stopped with the inventory open.
++	set_interval(500, function()
++		if painted and not painting() then
++			unpaint()
++		end
++	end)
++end
++
+ -- Their pockets, or the edit mode over them.
+ function Page.inventory(): boolean
+-	return modal.inventory == true or modal.edit == true
++	return modal.inventory == true or modal.edit == true or painted
+ end
+ 
+ function Page.isOpen(): boolean
+-	return next(modal) ~= nil or state.menu ~= nil or TextUI.isOpen()
++	return next(modal) ~= nil or state.menu ~= nil or TextUI.isOpen() or painted
+ end
+ 
+ -- For other resources' own pages: whether a menu, a form or a page of XEL is on the player's screen now, so as not to
+@@ -334,6 +389,9 @@ local function ask(kind: string, id: any, def, as_text)
+ 		end
+ 		return net.emit("xel:ui:result", id, false)
+ 	end
++	if kind ~= "progress" then
++		unpaint()
++	end
+ 	if kind ~= "progress" and modal.inventory then
+ 		-- Asked from their pockets: left open, these would take the keys from what is asked.
+ 		Page.hide("inventory")
+@@ -406,6 +464,7 @@ function Page.dismiss()
+ 	if modal.edit then
+ 		Page.hide("edit")
+ 	end
++	unpaint()
+ 	if modal.inventory then
+ 		Page.hide("inventory")
+ 		net.emit("xel:inv:close")
+@@ -800,6 +859,21 @@ function Page.closeInventory()
+ end
+ 
+ net.on("xel:client:inventory", function(message)
++	-- Not with a gamepad: this page knows how to be used with one, another may not.
++	if message.open and painting() and not Page.onPad then
++		local ok, taken = pcall(call, painter, "showInventory", message)
++		if ok and taken == true then
++			painted = true
++			if modal.inventory then
++				Page.hide("inventory")
++			end
++			return
++		end
++	end
++	if painted then
++		painted = false
++		pcall(call, painter, "closeInventory")
++	end
+ 	if message.open and Page.works then
+ 		if not modal.inventory then
+ 			-- On foot, with mouse and keyboard, where the platform can keep single controls from the game.
+diff --git a/resources/xel_core/server/inventory.luau b/resources/xel_core/server/inventory.luau
+index 07edd43..9344912 100644
+--- a/resources/xel_core/server/inventory.luau
++++ b/resources/xel_core/server/inventory.luau
+@@ -955,6 +955,7 @@ function Inventory.show(source: number)
+ 			open = true,
+ 			player = for_screen(s.character.inventory, "pockets"),
+ 			other = s.looking.other and for_screen(s.looking.other, `other-{s.looking.n}`) or nil,
++			carried = s.looking.carried ~= nil or nil, -- `other` is the bag they wear
+ 			nearby = people,
+ 			drop = Core.drops.enabled() or nil,
+ 		})
+diff --git a/tests/client_cases.luau b/tests/client_cases.luau
+index cf66d60..fd594ab 100644
+--- a/tests/client_cases.luau
++++ b/tests/client_cases.luau
+@@ -890,6 +890,49 @@ case("at the wheel: what other scripts know, and only what we know of", function
+ 	eq(dash("rpm"), false) eq(dash("engine"), true) eq(dash("fuel"), false)
+ end)
+ 
++case("another resource draws the inventory: it is shown there, acted on from there, and back here when it stops", function()
++	local screen, act, open = HOST.provided.inventoryScreen, HOST.provided.inventoryAct, HOST.provided.menuOpen
++	local calls, takes, real = {}, true, call
++	call = function(to, name, ...)
++		if to == "my_inventory" then
++			table.insert(calls, name)
++			return if name == "showInventory" then takes else true
++		end
++		return real(to, name, ...)
++	end
++	local view = { open = true, player = { label = "Pockets", slots = 5, weight = 0, maxWeight = 10, items = {} }, nearby = {} }
++	local function ours() local m = HOST.shown("inventory") return m ~= nil and m.open == true end
++	eq(screen(7), false) eq(screen(""), false)
++	eq(act("my_inventory", "open"), false, "before it said anything")
++	eq(screen("my_inventory"), true) eq(screen("another"), false, "one at a time")
++	eq(act("another", "open"), false) eq(act("my_inventory", "move", "player", 1, "player", 2, 1), false, "nothing open")
++	HOST.server("xel:client:inventory", view)
++	eq(calls[1], "showInventory") eq(open(), true, "counts as a page of XEL") eq(HOST.focus, false, "the focus is its own")
++	eq(act("my_inventory", "move", "player", 1, "player", 2, 1), true) eq(HOST.last("xel:inv:move")[4], 2)
++	eq(act("my_inventory", "open"), false, "open already") eq(act("my_inventory", "open:"), false) eq(act("my_inventory", nil), false)
++	-- A form needs the player.
++	local closed = HOST.count("xel:inv:close")
++	HOST.server("xel:ui:dialog", "p1", { title = "Amount", fields = { { name = "n", type = "number" } } })
++	eq(calls[#calls], "closeInventory") eq(HOST.count("xel:inv:close"), closed + 1)
++	HOST.server("xel:ui:close", "p1") HOST.wait(0.5) eq(open(), false)
++	-- It closes by itself.
++	screen("my_inventory") HOST.server("xel:client:inventory", view)
++	eq(act("my_inventory", "close"), true) eq(open(), false)
++	eq(act("my_inventory", "use", 3), true, "a key of its own") eq(HOST.last("xel:inv:use")[1], 3) eq(HOST.count("xel:inv:close"), closed + 2)
++	-- The server closes it.
++	HOST.server("xel:client:inventory", view) HOST.server("xel:client:inventory", { open = false })
++	eq(calls[#calls], "closeInventory") eq(open(), false)
++	-- It can't show it: ours does.
++	takes = false HOST.server("xel:client:inventory", view)
++	eq(ours(), true, "ours") HOST.server("xel:client:inventory", { open = false })
++	-- It stops with the inventory open: closed, and ours the next time.
++	takes = true screen("my_inventory") HOST.server("xel:client:inventory", view) eq(open(), true)
++	HOST.wait(4) eq(open(), false, "stuck open")
++	HOST.server("xel:client:inventory", view) eq(ours(), true, "back to ours")
++	HOST.server("xel:client:inventory", { open = false }) HOST.wait(0.5)
++	call = real
++end)
++
+ case("a screen of another resource: the HUD and the prompts go, and come back by themselves", function()
+ 	local clear = HOST.provided.clearScreen
+ 	local function hud() for i = #HOST.page, 1, -1 do local m = HOST.page[i] if m.action == "hud" and m.visible ~= nil then return m.visible end end return nil end
+-- 
+2.43.0
+
