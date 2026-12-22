@@ -1,5 +1,5 @@
 description = "Phantom Inventory. Created by BlckPhantom"
-version = "0.10.0"
+version = "0.10.1"
 server_scripts = ["xel.luau", "config.luau", "bridge.luau", "server.luau"]
 client_scripts = ["xel.luau", "client.luau"]
 ui_page = "ui/index.html"

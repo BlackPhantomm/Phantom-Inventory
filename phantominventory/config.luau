@@ -4,6 +4,14 @@
 -- Weights are in grams (1000 = 1 kg).
 -- Created by BlckPhantom
 Config = {
+    -- Other Phantom scripts. None is needed, this one works on its own.
+    -- true: work with it when it's on the server. false: ignore it, as if
+    -- this inventory wasn't there for it.
+    phantom_scripts = {
+        doorlock = true,     -- keycards and lockpicks
+        postal = true,       -- the GPS item
+    },
+
     -- Keys. Any key name FasterMP recognises ("tab", "f2", "i"...).
     open_key = "f2",
     -- The five quick slots, in order. {} turns the keys off.

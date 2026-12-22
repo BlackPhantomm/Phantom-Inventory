@@ -86,11 +86,18 @@ the things and Phantom Inventory works on top of it. Nothing to set up.
 
 `xel = { on = false }` keeps the two apart.
 
-## Scripts that use it
+## Other Phantom scripts
 
-- **Phantom Doorlock** 1.4: keycards open doors, lockpicks are needed, used from
-  the inventory, and can break.
-- **Phantom Postal** 2.1: a GPS item that shows the nearest postal.
+None of them is needed. This one works on its own, and works with the others
+when they are on the same server. `phantom_scripts` at the top of the config has
+a yes or no for each:
+
+| Script | What you get together |
+|---|---|
+| `doorlock` | Keycards open doors. Lockpicks are needed, start from the inventory and can break |
+| `postal` | A GPS item that shows the nearest postal |
+
+`true` works with it when it runs, `false` ignores it. Start order doesn't matter.
 
 ## For other scripts
 

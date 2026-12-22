@@ -8,7 +8,7 @@ needed for steps 9 and 10 only.
 1. FasterMP: current `main` or the latest CI build, on your own local server.
 2. Copy the `phantominventory` folder into the server's `resources/`.
 3. In the server console: `refresh`, then `start phantominventory`. It says
-   `Phantom Inventory v0.10.0 ready: 20 items`.
+   `Phantom Inventory v0.10.1 ready: 20 items`.
 4. Join. The commands below go in the server console. `1` is your player number.
 
 ## Run through it

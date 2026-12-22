@@ -26,6 +26,20 @@ local HOT = 5
 local MOST_SLOTS = 100
 local BARE = "5595784f"
 
+-- Functions for other scripts answer a Phantom script that is switched off
+-- in the config as if this one wasn't running.
+local OFF = {}
+for name, on_ in pairs(type(cfg.phantom_scripts) == "table" and cfg.phantom_scripts or {}) do
+    if on_ == false then OFF["phantom" .. tostring(name)] = true end
+end
+local provide_to_all = provide
+local function provide(name, fn)
+    provide_to_all(name, function(...)
+        if invoking and OFF[invoking() or ""] then return nil, "off" end
+        return fn(...)
+    end)
+end
+
 local function say(key, ...)
     local s = T[key] or key
     if select("#", ...) > 0 then
@@ -2181,7 +2195,7 @@ local function start()
     ready = true
     local n = 0
     for _ in pairs(defs) do n += 1 end
-    log("Phantom Inventory v0.10.0 ready: " .. n .. " items")
+    log("Phantom Inventory v0.10.1 ready: " .. n .. " items")
     emit(EVENT .. "ready")
     for _, p in ipairs(players()) do hello(p.id) end
     Xel.start({

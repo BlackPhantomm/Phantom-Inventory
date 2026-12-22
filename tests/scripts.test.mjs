@@ -97,6 +97,62 @@ await test('doors and postals with Phantom Inventory alone', async () => {
   } finally { await s.remove(); }
 });
 
+// Each script by itself, then all three with everything switched off.
+await test('each works alone, and side by side with a no for each other', async () => {
+  const solo = [
+    [{}, /Phantom Inventory v/],
+    [{ [DOORLOCK]: '' }, /doors loaded/],
+    [{ [POSTAL]: 'Config.gps.needed = true' }, /Phantom Postal v/],
+  ];
+  for (const [add, ready] of solo) {
+    const s = await server('', { add });
+    try {
+      await s.line(ready);
+      if (Object.keys(add).length) await s.run('stop phantominventory', /phantominventory stopped/);
+      const ann = await s.join('Ann', AT);
+      await s.run(`admin add #${ann.id}`, /admin/i);
+      await sleep(400);
+      if (add[DOORLOCK] !== undefined) {
+        ann.emit(D + 'hello');
+        const id = (await save(ann, door({ pick: true, pick_level: 'easy' }))).doors[0].id;
+        const from = ann.events.length;
+        ann.emit(D + 'pick_start', id);
+        await ann.next(D + 'pick_go', () => true, 8000, from); // no items around: none needed
+      }
+      if (add[POSTAL] !== undefined) {
+        ann.emit(P + 'hello');
+        const from = ann.events.length;
+        ann.say('/nearestpostal');
+        await sleep(500);
+        yes(!ann.notices(from).some((t) => /GPS/.test(t)), 'a GPS wanted with no inventory');
+      }
+      clean(s);
+    } finally { await s.remove(); }
+  }
+  // A no on either side is enough.
+  for (const side of ['theirs', 'ours']) {
+    const no = 'Config.phantom_scripts = { inventory = false, doorlock = false, postal = false }';
+    const s = await server(side === 'ours' ? no : '', { add: { [DOORLOCK]: side === 'theirs' ? no : '', [POSTAL]: 'Config.gps.needed = true\n' + (side === 'theirs' ? no : '') } });
+    try {
+      await sleep(500);
+      for (const n of ['gps', 'keycard']) eq((await s.call('getItem', n))[0], 'nil', side + ' ' + n);
+      eq((await s.call('getItem', 'ticket'))[0].name, 'ticket', 'other scripts still work');
+      const ann = await player(s, 'Ann');
+      await s.run(`admin add #${ann.id}`, /admin/i);
+      await sleep(300);
+      ann.emit(D + 'hello');
+      const id = (await save(ann, door({ pick: true, pick_level: 'easy' }))).doors[0].id;
+      const from = ann.events.length;
+      ann.emit(D + 'pick_start', id);
+      await ann.next(D + 'pick_go', () => true, 8000, from);
+      ann.say('/nearestpostal');
+      await sleep(500);
+      yes(!ann.notices(from).some((t) => /GPS/.test(t)), side + ': a GPS wanted');
+      clean(s);
+    } finally { await s.remove(); }
+  }
+});
+
 await test('the inventory starts after the scripts: they join it', async () => {
   const s = await server('', { add: { ...doorlock, [POSTAL]: '' } });
   try {
@@ -195,6 +251,23 @@ await test('with XEL there is one inventory, XEL\'s: every call and both scripts
     eq(last(bob, P + 'gps'), [false], 'no gps yet');
     eq((await s.call('addItem', bob.id, 'gps', 1))[0], true, 'gps');
     await until('told of the gps', () => last(bob, P + 'gps')?.[0] === true);
+
+    // The alert to the police says the nearest postal.
+    await sleep(500);
+    await s.run(`admin add #${ann.id}`, /admin/i);
+    await sleep(300);
+    const asked = ann.events.length;
+    ann.emit(P + 'editor', 'add', { x: AT[0], y: AT[1], z: 30, code: 1042 });
+    eq((await ann.next(P + 'editor', (x) => x[1] === 'ok' || x[1] === 'error', 8000, asked)).args[1], 'ok', 'a postal');
+    await s.run(`setjob ${ann.id} police 0`, /police/);
+    await until('a job', () => ann.data.job.name === 'police');
+    await s.run(`onduty ${ann.id}`, /DUTY/);
+    await until('duty', () => ann.data.job.onDuty);
+    const alarmed = (await save(ann, door({ name: 'Bank', parts: [{ hash: '6812ab5a722ab8ac', x: AT[0], y: AT[1] + 1, z: AT[2] }], pick: true, pick_level: 'easy', alert: true }))).doors.find((d) => d.name === 'Bank').id;
+    const mark = ann.events.length;
+    bob.emit(D + 'pick_start', alarmed);
+    const heard = (await ann.next(D + 'alert', () => true, 8000, mark)).args[0];
+    yes(/Bank/.test(heard) && /1042/.test(heard), 'alert: ' + heard);
 
     // XEL restarts under it.
     await s.run('restart xel_core', /XEL [\d.]+ ready/);
