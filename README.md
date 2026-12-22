@@ -77,14 +77,32 @@ the things and Phantom Inventory works on top of it. Nothing to set up.
 - **Other scripts** call Phantom Inventory as always. Items, bags, stashes and
   `onUse` land in XEL, and what XEL's jobs give is seen here. An item XEL has
   already stays XEL's.
-- **The screen** is this one when XEL lets another resource draw its inventory
-  (`inventoryScreen`). XEL 1.1.0 as released doesn't yet: there XEL's own
-  screen shows, with the same things in it.
-- The items, sizes, recipes, trunks and health page of this config are off: XEL
-  has its own. `xel` in the config holds the pictures for XEL's items.
+- **The screen**: XEL 1.1.1 and older always show their own, with the same things
+  in it. This one shows, bags, trunks and stashes too, once XEL has a small
+  change that lets another resource draw its inventory. It isn't in a XEL
+  release yet. To use it now, see below.
+- The items, sizes, trunks, recipes and injuries of this config are off: XEL's
+  own items, sizes and trunks count. `xel` in the config holds the pictures for XEL's items.
 - XEL 1.1.0 or later. With an older one scripts can look but not give or take.
+- Crafting and the health page don't work with XEL yet.
 
 `xel = { on = false }` keeps the two apart.
+
+### This screen on XEL 1.1.1
+
+`xel/inventory-screen.patch` changes two files of `xel_core`:
+`client/page.luau` and `server/inventory.luau`. Back up `xel_core`, then in the
+folder that holds XEL's `resources`:
+
+```
+git apply inventory-screen.patch
+```
+
+Restart the server. Nothing to set in either config: XEL still keeps the things
+and decides everything, and if Phantom Inventory stops, XEL's own screen is
+back. The same change as a branch, with its tests:
+https://github.com/BlackPhantomm/xel/tree/inventory-screen (LGPL-3.0-or-later,
+as XEL).
 
 ## Other Phantom scripts
 
@@ -192,7 +210,7 @@ On a real FasterMP server, with test players that send what a game sends:
   server: nothing appeared and nothing vanished;
 - the page in a real browser against that server;
 - Doorlock and Postal with it, started before and after it;
-- XEL 1.1.0 and the newest FasterMP (2026-12-22): one set of things, whoever
+- XEL 1.1.0, 1.1.1 and the newest FasterMP (2026-12-22): one set of things, whoever
   gives or takes.
 
 [TESTING.md](TESTING.md) is the list for trying it in the game.
