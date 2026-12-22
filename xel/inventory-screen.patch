@@ -1,8 +1,8 @@
 diff --git a/resources/xel_core/client/page.luau b/resources/xel_core/client/page.luau
-index a4f5453..e88cdea 100644
+index a4f5453..b95f8fd 100644
 --- a/resources/xel_core/client/page.luau
 +++ b/resources/xel_core/client/page.luau
-@@ -128,13 +128,68 @@ function Page.hide(action: string, message)
+@@ -128,13 +128,70 @@ function Page.hide(action: string, message)
  	focus()
  end
  
@@ -38,8 +38,10 @@ index a4f5453..e88cdea 100644
 +			return false
 +		end
 +		if not painted and (what == "open" or what == "use") then
-+			-- The pockets, or a key for one thing in them, as our own key would: only with nothing on the screen.
-+			if XEL.player and not Body.down and not Page.isOpen() and not Page.clear() then
++			-- The pockets, or a key for one thing in them, as our own key would: only with nothing on the screen,
++			-- the game's own map and pause menu included.
++			local map = type(IsTitleOverlayOpen) == "function" and IsTitleOverlayOpen() == true
++			if XEL.player and not Body.down and not Page.isOpen() and not Page.clear() and not map then
 +				net.emit("xel:inv:" .. what, ...)
 +				return true
 +			end
@@ -73,7 +75,7 @@ index a4f5453..e88cdea 100644
  end
  
  -- For other resources' own pages: whether a menu, a form or a page of XEL is on the player's screen now, so as not to
-@@ -334,6 +389,9 @@ local function ask(kind: string, id: any, def, as_text)
+@@ -334,6 +391,9 @@ local function ask(kind: string, id: any, def, as_text)
  		end
  		return net.emit("xel:ui:result", id, false)
  	end
@@ -83,7 +85,7 @@ index a4f5453..e88cdea 100644
  	if kind ~= "progress" and modal.inventory then
  		-- Asked from their pockets: left open, these would take the keys from what is asked.
  		Page.hide("inventory")
-@@ -406,6 +464,7 @@ function Page.dismiss()
+@@ -406,6 +466,7 @@ function Page.dismiss()
  	if modal.edit then
  		Page.hide("edit")
  	end
@@ -91,7 +93,7 @@ index a4f5453..e88cdea 100644
  	if modal.inventory then
  		Page.hide("inventory")
  		net.emit("xel:inv:close")
-@@ -800,6 +859,21 @@ function Page.closeInventory()
+@@ -800,6 +861,21 @@ function Page.closeInventory()
  end
  
  net.on("xel:client:inventory", function(message)

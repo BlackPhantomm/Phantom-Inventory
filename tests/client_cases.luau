@@ -66,6 +66,10 @@ pages.act({ action = "move", args = {} }, function() end)
 assert(last(sent)[1] == E .. "closed", "act while closed")
 hooks.tick()
 assert(last(sent)[2] == "hot" and last(sent)[3] == 1, "hotkey")
+IsTitleOverlayOpen = function() return true end
+local quiet = #sent hooks.tick() keys.f2 = true clock += 5 hooks.tick() keys.f2 = false
+assert(#sent == quiet, "a key behind the map")
+IsTitleOverlayOpen = nil
 heard[E .. "piles"]({ { 1, 0, 0, 0 }, { 8, 0, 0, 0 }, { 400, 0, 0, 0 } })
 heard[E .. "stashes"]({ { id = "a", label = "Lockup", x = 0, y = 5, z = 0, reach = 2 } })
 timers[2]()

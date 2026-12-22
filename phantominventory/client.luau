@@ -449,6 +449,8 @@ set_interval(1000, claim)
 ----------------------------------------------------------------------
 
 local function busy_elsewhere()
+    -- The game's own map or pause menu: nothing opens behind it.
+    if type(IsTitleOverlayOpen) == "function" and IsTitleOverlayOpen() == true then return true end
     if input and input.overlay_busy then
         local ok, busy = pcall(input.overlay_busy)
         if ok and busy then return true end
