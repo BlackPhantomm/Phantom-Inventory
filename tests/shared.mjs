@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 const xel = process.env.XEL;
 if (!xel) { console.error('Set XEL to a checkout of the XEL repository (its tests/harness.mjs is used).'); process.exit(2); }
 const { Server, test, finish, until, sleep } = await import(join(xel, 'tests/harness.mjs'));
-export { test, finish, until, sleep };
+export { Server, test, finish, until, sleep };
 export const here = dirname(fileURLToPath(import.meta.url));
 export const E = 'phantominventory:';
 export const AT = [100, 200, 30];

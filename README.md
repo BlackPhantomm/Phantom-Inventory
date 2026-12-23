@@ -9,9 +9,10 @@ stashes, things on the ground, a health page and crafting. Everything is
 decided by the server, everything is set in one file, and any other script
 can add items, bags and recipes of its own.
 
-Free (MIT). No framework needed, and it works with [XEL](#with-xel).
+Free (MIT). No framework needed, and it works with [Onyx](#with-onyx) and
+[XEL](#with-xel).
 
-**Status: 0.11, not yet tried in the game.** See [What is tested](#what-is-tested).
+**Status: 0.12, not yet tried in the game.** See [What is tested](#what-is-tested).
 
 ## What's in it
 
@@ -67,6 +68,30 @@ a picture. For a new one, add it to `files` in `resource.toml` as well. An item
 without a picture shows its first letter.
 
 To see the page without the game, open `ui/index.html?demo=1` in a browser.
+
+## With Onyx
+
+With [Onyx](https://github.com/BlackPhantomm/Onyx) 0.8.0 or later on the server,
+start order doesn't matter and there is nothing to set up.
+
+- **Each character has things of their own**: pockets, bag, wounds and personal
+  stashes. While somebody picks a character the inventory stays shut.
+- **Cash is Onyx's money**, not an item. It stands over the pockets, and a click on
+  it hands some to a player next to you. It can't be dropped or put away.
+- **What players had before** goes to the first character they play, and cash that
+  was an item turns into money when somebody holds it.
+- **The starting things** are for a player's first characters only, as many as they
+  have slots, so making and deleting them brings nothing.
+- **Staff**: Onyx's admins and up can use the commands, and Onyx logs it. The rank
+  is `onyx.staff` in the config.
+- **Scripts** can use Onyx's functions (`player:AddItem`, `player:BuyItem` and so
+  on, in Onyx's docs/api.md) or the ones below. `cash` in `exchange`, `addItem` and
+  the others is Onyx's money, and the script must be allowed to change it:
+  `onyx allow my_shop money`.
+
+Once Onyx was here, nobody can open anything while it isn't running: nobody could
+say whose things they are. `onyx = { on = false }` goes on without it, and things
+belong to players again.
 
 ## With XEL
 
@@ -217,6 +242,8 @@ On a real FasterMP server, with test players that send what a game sends:
   server: nothing appeared and nothing vanished;
 - the page in a real browser against that server;
 - Doorlock and Postal with it, started before and after it;
+- Onyx 0.8.0: switching characters, handing over cash, trades while either one
+  restarts, and scripts that may not;
 - XEL 1.1.0, 1.1.1 and the newest FasterMP (2026-12-22): one set of things, whoever
   gives or takes, with crafting, wounds and bleeding.
 
@@ -228,6 +255,8 @@ body part a hit lands on, and drawing weapons.
 
 Known limits:
 
+- With Onyx, money and things are saved by two scripts. A normal stop saves both. If
+  the server crashes, one half of a trade from the last seconds can be missing.
 - FasterMP can't yet take every weapon out of a player's hand (pistols stay).
   `only_carried_weapons = true` makes hits with a weapon they don't carry do
   nothing.

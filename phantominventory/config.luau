@@ -160,6 +160,15 @@ Config = {
     stashes = {},
     stash = { slots = 50, weight = 200000, reach = 2 },
 
+    -- With the Onyx framework on the server each character has things of
+    -- their own, and cash is Onyx's money: it shows here and can be handed
+    -- over, but it is no item any more. What players had before goes to the
+    -- first character they play, and old cash turns into money.
+    onyx = {
+        on = true,          -- false: things belong to players, as without it
+        staff = "admin",    -- the lowest rank of Onyx for the commands
+    },
+
     -- With the XEL framework on the server there is one inventory, XEL's,
     -- and this resource shows it: items, sizes and rules come from XEL,
     -- and `items`, `pockets`, `trunk` and `start` here are left alone.
@@ -241,6 +250,7 @@ Config = {
         no_player = "They have no character yet.",
         unknown_item = "No such item.",
         old_xel = "That needs XEL 1.1.0 or newer.",
+        not_allowed = "Onyx doesn't let this script change money.",
         not_enough_items = "They don't have that many.",
     },
 }

@@ -1,7 +1,7 @@
 // Phantom Inventory against a real FasterMP server, with players who send what
 // their games would (and what a cheater's would). Uses XEL's test harness only
 // to start the server and the test players; Phantom Inventory doesn't need XEL:
-//   XEL=<path to the xel repo> SIXM_SERVER=... SIXM_RESOURCES=... TESTCLIENT=... node tests/inventory.test.mjs
+//   XEL=<path to the xel repo> SERVER_PROGRAM=... SERVER_RESOURCES=... TESTCLIENT=... node tests/inventory.test.mjs
 // The server and the test player must be the same FasterMP build.
 import { E, arr, count, finish, items, player, server, sleep, test, until } from './shared.mjs';
 

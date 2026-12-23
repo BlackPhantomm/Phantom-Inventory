@@ -126,7 +126,8 @@ for name, d in pairs(cfg.items or {}) do
 end
 
 local recipes = {}
-local function add_recipe(r)
+-- `script`: whose it is, nil for the config. Cash in it needs what that may.
+local function add_recipe(r, script)
     if type(r) ~= "table" or not word(r.makes) or type(r.needs) ~= "table" then return nil, "bad_recipe" end
     local needs, any = {}, false
     for name, count in pairs(r.needs) do
@@ -138,7 +139,7 @@ local function add_recipe(r)
     local at = type(r.at) == "table" and num(r.at.x) and num(r.at.y) and r.at or nil
     if r.at and not at then return nil, "bad_place" end
     recipes[#recipes + 1] = { makes = r.makes, count = int(r.count, 1, 1000) or 1,
-        seconds = num(r.seconds, 0, 600) or 3, needs = needs, at = at }
+        seconds = num(r.seconds, 0, 600) or 3, needs = needs, at = at, script = script }
     return #recipes
 end
 for i, r in ipairs(cfg.recipes or {}) do
@@ -368,9 +369,16 @@ end
 -- Players
 ----------------------------------------------------------------------
 
+-- With Onyx cash is a number that Onyx keeps. (XEL keeps everything.)
+local function onyx_cash() return Ox.on and not Xel.on end
+
 local function my_id(source)
     local rec = player(source)
     if not rec then return nil end
+    if Ox.on then
+        local id = Ox.box(source)
+        if id ~= false then return id end
+    end
     -- A guest has no key: theirs last as long as the visit.
     return rec.key and "p:" .. rec.key or "p:guest:" .. source
 end
@@ -381,18 +389,50 @@ local function healthy()
     return body
 end
 
+-- What a player had before there were characters goes to the first one they
+-- play, as their money does in Onyx: pockets, wounds and their own stashes.
+local function adopt(key, id)
+    local old = "p:" .. key
+    if not boxes[old] then return nil end
+    local function move(from, to)
+        boxes[to], boxes[from] = boxes[from], nil
+        touch(to)
+        touch(from)
+    end
+    move(old, id)
+    local tail = ":" .. old
+    for from in pairs(table.clone(boxes)) do
+        if from:sub(1, 2) == "s:" and from:sub(-#tail) == tail then move(from, from:sub(1, -#tail) .. id) end
+    end
+    return boxes[id]
+end
+
+-- Whether a new character still gets the starting things, and counts them.
+local function gets_start(key)
+    local id = "n:" .. key
+    local seen = boxes[id] or { items = {}, known = true, count = 0 }
+    if seen.count >= Ox.starts() then return false end
+    seen.count += 1
+    boxes[id] = seen
+    touch(id)
+    return true
+end
+
 local function mine(source)
     -- With XEL running nobody has anything here: XEL keeps it all.
     if not ready or Xel.on then return nil end
     local id = my_id(source)
     if not id then return nil end
     local box = boxes[id]
+    local key = not box and id:sub(1, 7) == "p:char:" and player(source).key
+    local first = not key or gets_start(key)
+    if key then box = adopt(key, id) end
     if not box then
         box = { items = {}, known = true }
         boxes[id] = box
         local e = { id = id, box = box }
-        for _, s in ipairs(cfg.start or {}) do
-            if defs[s[1]] then pour(e, s[1], int(s[2], 1) or 1) end
+        for _, s in ipairs(first and cfg.start or {}) do
+            if defs[s[1]] and not (s[1] == Ox.CASH and onyx_cash()) then pour(e, s[1], int(s[2], 1) or 1) end
         end
         touch(id)
     end
@@ -887,6 +927,7 @@ local function state(source)
     local v = views[source]
     local out = {
         name = name_of(source),
+        cash = onyx_cash() and Ox.cash(source) or nil,
         me = public_box(me, say("pockets")),
         bag = bag and public_box(bag, def_of(bag.item.n).label) or nil,
         body = me.box.body,
@@ -928,6 +969,8 @@ end
 local function open_for(source, kind)
     if not ready then return tell(source, say("loading")) end
     if down(source) then return tell(source, say("dead")) end
+    -- Choosing a character. That screen says so, and typing on it is no key.
+    if not mine(source) then return end
     local near = places_near(source)
     if not kind then
         kind = near.glovebox and "glovebox" or near.stash and "stash" or near.pile and "ground"
@@ -947,6 +990,26 @@ local function close_for(source, told)
     if not told then net.emit(source, EVENT .. "close") end
 end
 
+-- Cash that was an item from before Onyx turns into money as soon as somebody
+-- holds it, wherever they found it.
+local function cash_in(source, me)
+    local found, sum = {}, 0
+    for _, e in ipairs({ me, worn_bag(me) }) do
+        for slot, it in pairs(e.box.items) do
+            if it.n == Ox.CASH then
+                found[#found + 1] = { e = e, slot = slot, it = it }
+                sum += it.c
+            end
+        end
+    end
+    if sum == 0 or not Ox.can(source, 0, sum) then return end
+    if not Ox.change(source, sum, "cash that was in the inventory") then return end
+    for _, f in ipairs(found) do
+        f.e.box.items[f.slot] = nil
+        touch(f.e.id)
+    end
+end
+
 -- After a change: everyone who sees one of these boxes gets it anew.
 local function publish(ids)
     local set = {}
@@ -962,6 +1025,7 @@ local function publish(ids)
             local bag = me.box.items.backpack and bag_id(me.box.items.backpack)
             local own = set[me.id] or (bag and set[bag])
             if own then
+                if onyx_cash() then cash_in(source, me) end
                 changed_at_once[source] = true
                 check_weapons(source, me)
                 dress(source, me)
@@ -1262,6 +1326,28 @@ function acts.people(source)
     return true
 end
 
+-- The things of a player close enough to hand something to, or nil.
+local function within_reach(source, target)
+    local a, b = place(source), target and target ~= source and place(target) or nil
+    if not a or not b or a.zone ~= b.zone or dist(a, b) > (cfg.give_reach or 3) + 1 or down(target) then return nil end
+    return mine(target)
+end
+
+-- Hands over cash, which is Onyx's money: it moves it in one step.
+function acts.cash(source, me, count, target)
+    count, target = int(count, 1, 1e12), int(target, 1)
+    if not onyx_cash() or not count then return nil, "cant_go" end
+    if not within_reach(source, target) then return nil, "nobody" end
+    local left, why = Ox.hand(source, target, count)
+    if not left then return nil, why == "not_enough" and "missing" or "cant_go" end
+    local what = "$" .. string.format("%d", count)
+    show(source)
+    show(target)
+    tell(source, say("gave", what, name_of(target)), "ok")
+    tell(target, say("got", name_of(source), what), "ok")
+    return true
+end
+
 function acts.give(source, me, which, slot, count, target)
     slot = slot_name(slot)
     target = int(target, 1)
@@ -1272,10 +1358,8 @@ function acts.give(source, me, which, slot, count, target)
     if not it then return nil, "gone" end
     count = count == nil and it.c or int(count, 1, it.c)
     if not count then return nil, "cant_go" end
-    local a, b = place(source), target and target ~= source and place(target) or nil
-    if not a or not b or a.zone ~= b.zone or dist(a, b) > (cfg.give_reach or 3) + 1 then return nil, "nobody" end
-    local them = mine(target)
-    if not them or down(target) then return nil, "nobody" end
+    local them = within_reach(source, target)
+    if not them then return nil, "nobody" end
     local label = def_of(it.n).label
     for _, to in ipairs({ them, worn_bag(them) }) do
         if not (def_of(it.n).bag and to.id:sub(1, 2) == "b:") then
@@ -1360,12 +1444,22 @@ local function clean_meta(meta)
     return next(copy) and copy or nil
 end
 
--- Takes and gives in one step: all of it, or nothing.
-local function exchange(source, take, give)
+-- The list without the cash in it, and how much that is.
+local function without_cash(list)
+    local rest, sum = {}, 0
+    for _, x in ipairs(list or {}) do
+        if x.name == Ox.CASH then sum += int(x.count) else rest[#rest + 1] = x end
+    end
+    return rest, sum
+end
+
+-- Takes and gives in one step: all of it, or nothing. `script`: who asks, for
+-- cash with Onyx, which has to let that script change money.
+local function exchange(source, take, give, script)
     if Xel.on then return Xel.exchange(source, take, give) end
     if not ready then return nil, "loading" end
     local me = mine(source)
-    if not me then return nil, "no_player" end
+    if not me then return nil, Ox.on and player(source) and "loading" or "no_player" end
     for _, side_list in ipairs({ take or {}, give or {} }) do
         for _, x in ipairs(side_list) do
             if type(x) ~= "table" or not word(x.name) or not int(x.count, 1, 1e9) then return nil, "bad_item" end
@@ -1373,6 +1467,15 @@ local function exchange(source, take, give)
     end
     for _, x in ipairs(give or {}) do
         if not defs[x.name] then return nil, "unknown_item" end
+    end
+    local paid, got = 0, 0
+    if onyx_cash() then
+        take, paid = without_cash(take)
+        give, got = without_cash(give)
+        if paid + got > 0 then
+            local can, no = Ox.can(source, paid, got, script)
+            if not can then return nil, no end
+        end
     end
     local list = own_boxes(me)
     local ok, why = attempt(list, function()
@@ -1397,8 +1500,16 @@ local function exchange(source, take, give)
         return true
     end)
     if not ok then return nil, why end
+    -- Looked at above, and nothing runs in between: this can't fail.
+    if paid ~= got then Ox.change(source, got - paid, "items" .. (script and ": " .. script or "")) end
     publish(ids_of(list))
     return true
+end
+
+-- How many of an item they have, with Onyx's cash.
+local function owned(source, me, name)
+    if name == Ox.CASH and onyx_cash() then return Ox.cash(source) or 0 end
+    return count_of(me, name)
 end
 
 ----------------------------------------------------------------------
@@ -1505,11 +1616,13 @@ local function wait_for(source, seconds, label, done)
         return true
     end
     busy[source] = job
+    local who = not Xel.on and my_id(source)
     net.emit(source, EVENT .. "progress", label, math.floor(seconds * 1000))
     set_timeout(math.floor(seconds * 1000), function()
         if busy[source] ~= job then return end
         free(source, job)
         if not player(source) or down(source) then return end
+        if who and my_id(source) ~= who then return end -- another character by now
         done()
     end)
     return true
@@ -1547,6 +1660,11 @@ on("weapons:ammo", function(id, hash, ok)
     if not owed or owed.hash ~= hash then return end
     ammo_owed[id] = nil
     if not ok then
+        if my_id(id) ~= owed.who then -- another character by now
+            local box = boxes[owed.who]
+            if box and pour({ id = owed.who, box = box }, owed.name, owed.count) < owed.count then touch(owed.who) end
+            return
+        end
         exchange(id, nil, { { name = owed.name, count = owed.count } })
         tell(id, say("need_weapon"))
     end
@@ -1589,7 +1707,7 @@ local function effects(source, me, e, slot, name)
         if not add_ammo or not weapons_on() then return tell(source, say("weapons_off")) end
         if ammo_owed[source] then return tell(source, say("busy")) end
         if not use_up(source, e, slot, math.max(1, consume)) then return end
-        ammo_owed[source] = { hash = use.ammo_for, name = name, count = math.max(1, consume) }
+        ammo_owed[source] = { hash = use.ammo_for, name = name, count = math.max(1, consume), who = me.id }
         add_ammo(source, use.ammo_for, int(use.ammo, 1, 9999) or 1)
         return
     end
@@ -1698,7 +1816,7 @@ function acts.craft(source, me, index)
     local who = Xel.on and Xel.who(source)
     local take = {}
     for name, count in pairs(r.needs) do
-        if (Xel.on and Xel.count(source, name) or me and count_of(me, name) or 0) < count then return nil, "missing" end
+        if (Xel.on and Xel.count(source, name) or me and owned(source, me, name) or 0) < count then return nil, "missing" end
         take[#take + 1] = { name = name, count = count }
     end
     local label = Xel.on and Xel.item(r.makes).label or def_of(r.makes).label
@@ -1708,7 +1826,7 @@ function acts.craft(source, me, index)
         local held = hindered(source)
         if held then return tell(source, say(held)) end
         if not recipe_place(source, r) then return tell(source, say("not_here")) end
-        local ok, why = exchange(source, take, { { name = r.makes, count = r.count } })
+        local ok, why = exchange(source, take, { { name = r.makes, count = r.count } }, r.script)
         if not ok then return tell(source, say(why == "not_enough_items" and "missing" or why)) end
         tell(source, say("made", r.count > 1 and r.count .. "x " .. label or label), "ok")
         emit(EVENT .. "crafted", source, r.makes, r.count)
@@ -1738,7 +1856,8 @@ net.on(EVENT .. "act", function(source, action, ...)
         return
     end
     local me = mine(source)
-    if not me then return tell(source, say("loading")) end
+    -- With Onyx they are choosing a character: a 1 typed there is no hotkey.
+    if not me then return not Ox.on and tell(source, say("loading")) or nil end
     if not views[source] and not ALWAYS[action] then return end
     local ok, why
     if down(source) then
@@ -1858,9 +1977,43 @@ on("player_respawned", function(p)
     end
 end)
 
+----------------------------------------------------------------------
+-- Characters, with Onyx
+----------------------------------------------------------------------
+
+local playing = {}        -- source -> the box of who they played when last seen
+local NOTHING = { id = "", box = { items = {} } }
+
+-- They play somebody else now, or nobody: nothing of the one before stays in
+-- their hands or on their screen.
+local function settle(source)
+    if not ready or not Ox.on or Xel.on or type(source) ~= "number" or not player(source) then return end
+    local id = my_id(source)
+    if playing[source] ~= id then
+        if playing[source] then
+            close_for(source)
+            busy[source], dead[source] = nil, nil
+            net.emit(source, EVENT .. "progress")
+            check_weapons(source, NOTHING)
+            dress(source, NOTHING)
+        end
+        playing[source] = id
+    end
+    local me = id and mine(source)
+    if not me then return end
+    cash_in(source, me)
+    dress(source, me)
+    changed_at_once[source] = true
+end
+
+on("onyx:playerLoaded", settle)
+on("onyx:playerLeft", settle)
+on("onyx:moneyChanged", function(source) if Ox.on and views[source] then show(source) end end)
+
 on("player_left", function(p)
     local source = p.id
     views[source], busy[source], dead[source], drawn[source] = nil, nil, nil, nil
+    playing[source] = nil
     taking[source], ammo_owed[source], backs[source], changed_at_once[source] = nil, nil, nil, nil
     local visit = boxes["p:guest:" .. source]
     if visit then
@@ -1939,43 +2092,47 @@ end
 local function need(source)
     if not ready then return nil, "loading" end
     local me = type(source) == "number" and mine(source)
-    if not me then return nil, "no_player" end
+    if not me then return nil, Ox.on and type(source) == "number" and player(source) and "loading" or "no_player" end
     return me
 end
 
-provide("isReady", function() return ready and (not Xel.on or XEL.isReady) end)
+provide("isReady", function() return ready and (not Xel.on or XEL.isReady == true) end)
 
 -- "xel": the things are XEL's and Phantom Inventory shows them. "own"
 -- otherwise.
 provide("mode", function() return Xel.on and "xel" or "own" end)
 
+-- Which script is calling. FasterMP says so, a script can't give another name.
+local function caller() return invoking and invoking() or "unknown" end
+
 provide("addItem", function(source, name, count, metadata)
-    return exchange(source, nil, { { name = name, count = count or 1, metadata = metadata } })
+    return exchange(source, nil, { { name = name, count = count or 1, metadata = metadata } }, caller())
 end)
 
 provide("removeItem", function(source, name, count, metadata)
-    return exchange(source, { { name = name, count = count or 1, metadata = metadata } })
+    return exchange(source, { { name = name, count = count or 1, metadata = metadata } }, nil, caller())
 end)
 
-provide("exchange", function(source, take, give) return exchange(source, take, give) end)
+provide("exchange", function(source, take, give) return exchange(source, take, give, caller()) end)
 
 provide("countItem", function(source, name)
     if Xel.on then return Xel.count(source, name) end
     local me, why = need(source)
     if not me then return nil, why end
-    return count_of(me, name)
+    return owned(source, me, name)
 end)
 
 provide("hasItem", function(source, name, count)
     if Xel.on then return (Xel.count(source, name) or 0) >= (int(count, 1) or 1) end
     local me = need(source)
-    return me ~= nil and count_of(me, name) >= (int(count, 1) or 1)
+    return me ~= nil and owned(source, me, name) >= (int(count, 1) or 1)
 end)
 
 provide("canCarry", function(source, name, count)
     if Xel.on then return Xel.can_carry(source, name, count) end
     local me = need(source)
     if not me or not defs[name] then return false end
+    if name == Ox.CASH and onyx_cash() then return true end
     local list = own_boxes(me)
     local yes = false
     local kept = {}
@@ -2090,7 +2247,7 @@ local function bring_recipes()
 end
 
 provide("registerRecipe", function(r)
-    local ok, why = add_recipe(r)
+    local ok, why = add_recipe(r, caller())
     if not ok then return nil, why end
     if Xel.on then bring_recipes() end
     defs_changed = true
@@ -2175,6 +2332,7 @@ local function staff(source, command)
     if source == 0 or is_admin(source) then return true end
     -- Our /giveitem stands before XEL's, so XEL's staff may use it too.
     if Xel.on and Xel.may(source, command) then return true end
+    if Ox.staff(source) then return true end
     if permission and cfg.admin_ace and permission.allowed(source, cfg.admin_ace) then return true end
     return false
 end
@@ -2196,6 +2354,8 @@ local function label_of(name)
     return d.label
 end
 
+local function by(source) return ": staff, " .. (source == 0 and "the console" or name_of(source)) end
+
 local function target_of(v)
     local id = int((tostring(v or ""):gsub("^#", "")), 1)
     return id and player(id) and id or nil
@@ -2207,6 +2367,7 @@ for_staff("giveitem", "Give a player an item", "/giveitem <id> <item> [count]", 
     if not name or not (Xel.on and Xel.item(name) or not Xel.on and defs[name]) then return answer(source, "No such item. /items lists them.") end
     if not count then return answer(source, "Usage: /giveitem <id> <item> [count]") end
     local ok, why = exchange(id, nil, { { name = name, count = count } })
+    if ok then Ox.log(id, "+" .. count .. " " .. label_of(name) .. by(source)) end
     answer(source, ok and ("Gave " .. count .. "x " .. label_of(name) .. " to " .. name_of(id) .. ".") or say(why))
 end)
 
@@ -2215,6 +2376,7 @@ for_staff("takeitem", "Take an item from a player", "/takeitem <id> <item> [coun
     if not id then return answer(source, "No such player.") end
     if not name or not count then return answer(source, "Usage: /takeitem <id> <item> [count]") end
     local ok, why = exchange(id, { { name = name, count = count } })
+    if ok then Ox.log(id, "-" .. count .. " " .. label_of(name) .. by(source)) end
     answer(source, ok and ("Took " .. count .. "x " .. label_of(name) .. " from " .. name_of(id) .. ".") or say(why))
 end)
 
@@ -2226,6 +2388,7 @@ for_staff("clearinv", "Empty a player's inventory, the worn bag included", "/cle
         return answer(source, ok and "Emptied " .. name_of(id) .. "'s pockets." or say(why))
     end
     local me = mine(id)
+    if not me then return answer(source, say("no_player")) end
     for _, it in pairs(me.box.items) do
         local inside = bag_id(it)
         if inside then
@@ -2236,6 +2399,7 @@ for_staff("clearinv", "Empty a player's inventory, the worn bag included", "/cle
     me.box.items = {}
     touch(me.id)
     publish({ me.id })
+    Ox.log(id, "emptied" .. by(source))
     answer(source, "Emptied " .. name_of(id) .. "'s inventory.")
 end)
 
@@ -2268,6 +2432,7 @@ for_staff("stash", "Make or remove a stash where you stand", "/stash add <name> 
             settings.stashes[name] = s
             touch("settings")
             send_stashes(-1)
+            Ox.log(source, "made the stash \"" .. name .. "\"")
             return answer(source, "Made the stash \"" .. name .. "\" here.")
         elseif args[1] == "remove" and name then
             if not settings.stashes[name] then
@@ -2277,6 +2442,7 @@ for_staff("stash", "Make or remove a stash where you stand", "/stash add <name> 
             stashes[name] = nil
             touch("settings")
             send_stashes(-1)
+            Ox.log(source, "removed the stash \"" .. name .. "\"")
             -- What was in it stays saved: made again, it is all there.
             return answer(source, "Removed the stash \"" .. name .. "\". Its things come back if you make it again.")
         end
@@ -2286,6 +2452,28 @@ for_staff("stash", "Make or remove a stash where you stand", "/stash add <name> 
 ----------------------------------------------------------------------
 -- Start
 ----------------------------------------------------------------------
+
+-- Onyx is here, now or before (`before`).
+local function meet_onyx(before)
+    if not Ox.look(before) then return end
+    log("Onyx is here: each character has things of their own, and cash is Onyx's money")
+    if not settings.onyx then
+        settings.onyx = true
+        touch("settings")
+    end
+    set_timeout(15000, function()
+        if not Ox.running() then
+            log("Onyx isn't running, and until it does nobody can open their inventory. "
+                .. "To go on without it for good: onyx = { on = false } in the config")
+        end
+    end)
+    for _, p in ipairs(players()) do settle(p.id) end
+end
+on("onyx:ready", function()
+    if not ready then return end
+    meet_onyx()
+    for _, p in ipairs(players()) do settle(p.id) end
+end)
 
 local function start()
     for id, box in pairs(table.clone(boxes)) do
@@ -2311,9 +2499,10 @@ local function start()
     end
     for _, s in pairs(settings.stashes or {}) do add_stash(s) end
     ready = true
+    meet_onyx(settings.onyx)
     local n = 0
     for _ in pairs(defs) do n += 1 end
-    log("Phantom Inventory v0.11.3 ready: " .. n .. " items")
+    log("Phantom Inventory v0.12.0 ready: " .. n .. " items")
     emit(EVENT .. "ready")
     for _, p in ipairs(players()) do hello(p.id) end
     Xel.start({

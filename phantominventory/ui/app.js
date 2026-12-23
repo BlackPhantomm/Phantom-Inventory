@@ -71,7 +71,13 @@
   const rar = (n) => (RARE.includes(def(n).r) ? def(n).r : 'common');
 
   function sideBox(side) { return st && (side === 'me' ? st.me : side === 'bag' ? st.bag : st.other); }
-  function itemAt(side, slot) { const b = sideBox(side); return b ? arr(b.items).find((i) => i.s === slot) : null; }
+  function itemAt(side, slot) { if (side === 'cash') return cash();
+    const b = sideBox(side); return b ? arr(b.items).find((i) => i.s === slot) : null; }
+
+  // With Onyx cash is a number and no item. It stands over the pockets, and
+  // picking it (side "cash") is for handing some over.
+  const money = (n) => '$' + Number(n).toLocaleString('en-US');
+  const cash = () => (st && st.cash > 0 ? { n: 'cash', c: st.cash, l: 'Cash', i: 'Give it to somebody next to you.' } : null);
 
   /* ------------------------------------------------------------ slots */
   function pic(n) {
@@ -116,6 +122,7 @@
     for (let i = 1; i <= b.slots; i++) cells += slot(side, String(i), by.get(String(i)));
     const full = b.weight >= b.most * 0.95 && b.weight > 0 ? 'full' : '';
     el.innerHTML = `<div class="head"><div><div class="t"><small>// ${esc(small)}</small><h2>${esc(title)}</h2></div>` +
+      (side === 'me' && st.cash != null ? `<button type="button" class="cash ${sel && sel.side === 'cash' ? 'on' : ''}" data-cash="1" aria-label="Cash" ${st.cash > 0 ? '' : 'disabled'}>${money(st.cash)}</button>` : '') +
       (b.why || b.ground ? '' : (bare ? '<span></span>' : `<button type="button" class="sort" data-sort="${side}">SORT</button>`) + `<div class="kg ${full}">${kg(b.weight)} / ${kg(b.most)} KG</div>`) +
       `</div><div class="bar ${full}"><i style="width:${p}%"></i></div></div>` +
       (b.why ? `<div class="shut">${esc(b.why)}</div>` : `<div class="scroll"><div class="grid">${cells}</div><div class="thumb"></div></div>`);
@@ -164,6 +171,7 @@
   }
 
   function have(n) {
+    if (n === 'cash' && st.cash != null) return st.cash;
     let c = 0;
     for (const b of [st.me, st.bag]) if (b) for (const i of arr(b.items)) if (i.n === n) c += i.c;
     return c;
@@ -190,17 +198,17 @@
     const d = def(it.n);
     const most = it.c;
     const n = clamp(amount == null ? most : amount, 1, most);
-    const other = sel.side === 'other';
+    const other = sel.side === 'other', isCash = sel.side === 'cash';
     const worn = d.g && sel.slot === d.g;
     const use = it.on ? 'Put away' : d.x || !d.g ? 'Use' : worn ? 'Take off' : 'Wear';
     const each = d.w ? (it.c > 1 ? wt(d.w) + ' each' : wt(weight(it))) : 'nothing';
     el.innerHTML = `<div class="top" style="--r:var(--${rar(it.n)})"><div class="pic">${pic(it.n)}</div><div class="facts"><small>${rar(it.n)}</small><h2>${esc(label(it))}</h2><p>${esc(it.i || d.i || '')}</p>` +
-      `<div class="stat"><span>WEIGHT</span>${each}</div>${it.d != null ? `<div class="stat"><span>CONDITION</span>${Math.round(it.d)}%</div>` : `<div class="stat"><span>AMOUNT</span>${d.m ? qty(it) : 'x' + it.c}</div>`}</div></div>` +
+      `<div class="stat"><span>WEIGHT</span>${each}</div>${it.d != null ? `<div class="stat"><span>CONDITION</span>${Math.round(it.d)}%</div>` : `<div class="stat"><span>AMOUNT</span>${isCash ? money(it.c) : d.m ? qty(it) : 'x' + it.c}</div>`}</div></div>` +
       `<div class="amount" ${most < 2 ? 'style="visibility:hidden"' : ''}><span>HOW MANY</span><input type="range" min="1" max="${most}" value="${n}" aria-label="How many" style="--p:${most > 1 ? (n - 1) / (most - 1) * 100 : 100}%"><input type="number" min="1" max="${most}" value="${n}" aria-label="How many"></div>` +
-      `<div class="btns">` + (other
+      `<div class="btns">` + (isCash ? '<button type="button" class="btn main" data-do="give">Give</button>' : other
         ? `<button type="button" class="btn main" data-do="take">Take</button><button type="button" class="btn" data-do="split" ${most < 2 ? 'disabled' : ''}>Split</button>`
         : `<button type="button" class="btn main" data-do="use" ${d.u ? '' : 'disabled'}>${use}</button><button type="button" class="btn" data-do="give">Give</button><button type="button" class="btn" data-do="split" ${most < 2 ? 'disabled' : ''}>Split</button><button type="button" class="btn" data-do="drop">Drop</button>`) + '</div>' +
-      (people ? `<div class="pick"><small>GIVE ${n > 1 ? n + 'x ' : ''}${esc(label(it).toUpperCase())} TO</small><div class="list">${people.length ? people.map((p) => `<button type="button" class="btn" data-give="${p.id}">${esc(p.name)}</button>`).join('') : '<span class="none">Nobody is close enough.</span>'}</div><div class="btns"><button type="button" class="btn" data-do="back">Back</button></div></div>` : '');
+      (people ? `<div class="pick"><small>GIVE ${isCash ? money(n) + ' ' : n > 1 ? n + 'x ' : ''}${esc(label(it).toUpperCase())} TO</small><div class="list">${people.length ? people.map((p) => `<button type="button" class="btn" data-give="${p.id}">${esc(p.name)}</button>`).join('') : '<span class="none">Nobody is close enough.</span>'}</div><div class="btns"><button type="button" class="btn" data-do="back">Back</button></div></div>` : '');
   }
   // XEL keeps no worn things: who they are stands there instead.
   function drawFacts(f) {
@@ -386,10 +394,11 @@
     if (d.sort) { Sound.play('put'); return act('sort', d.sort); }
     if (d.look) { Sound.play('pick'); if (sel && sel.side === 'other') sel = null; return act('look', d.look); }
     if (d.craft) return act('craft', Number(d.craft));
+    if (d.cash) { sel = { side: 'cash', slot: 'cash', n: 'cash' }; amount = Math.min(100, st.cash); people = null; Sound.play('pick'); return draw(); }
     const it = sel && itemAt(sel.side, sel.slot);
     if (!it) return;
     const n = clamp(amount == null ? it.c : amount, 1, it.c);
-    if (d.give) { act('give', sel.side, sel.slot, n, Number(d.give)); people = null; amount = null; return drawCard(); }
+    if (d.give) { if (sel.side === 'cash') act('cash', n, Number(d.give)); else act('give', sel.side, sel.slot, n, Number(d.give)); people = null; amount = null; return drawCard(); }
     if (d.do === 'use') act('use', sel.side, sel.slot);
     else if (d.do === 'take') { act('quick', sel.side, sel.slot); Sound.play('put'); }
     else if (d.do === 'drop') { act('drop', sel.side, sel.slot, n); amount = null; Sound.play('put'); }
@@ -418,7 +427,7 @@
     if (k === 'q') return turn(-1);
     if (k === 'e') return turn(1);
     const spot = hover || sel;
-    if (/^[1-5]$/.test(k) && !st.solo && spot && !drag && itemAt(spot.side, spot.slot)) { act('move', spot.side, spot.slot, 'me', 'h' + k); Sound.play('put'); }
+    if (/^[1-5]$/.test(k) && !st.solo && spot && spot.side !== 'cash' && !drag && itemAt(spot.side, spot.slot)) { act('move', spot.side, spot.slot, 'me', 'h' + k); Sound.play('put'); }
   });
 
   /* ------------------------------------------------ over the game */

@@ -8,7 +8,7 @@ needed for steps 9 and 10 only.
 1. FasterMP: current `main` or the latest CI build, on your own local server.
 2. Copy the `phantominventory` folder into the server's `resources/`.
 3. In the server console: `refresh`, then `start phantominventory`. It says
-   `Phantom Inventory v0.11.3 ready: 20 items`.
+   `Phantom Inventory v0.12.0 ready: 20 items`.
 4. Join. The commands below go in the server console. `1` is your player number.
 
 ## Run through it
@@ -27,6 +27,18 @@ needed for steps 9 and 10 only.
 | 10 | Get shot in the arm or leg, open **Health** | That body part is hurt and may bleed. Console: `giveitem 1 bandage`, use it: the bleeding stops |
 | 11 | Console: `giveitem 1 scrap 5`. Open **Crafting**, make a lockpick | A progress bar, then the lockpicks are in your pockets |
 | 12 | Restart the server and join again | Everything is where you left it |
+
+## With Onyx
+
+Onyx 0.8.0 or later on the same server, with `onyx_characters`.
+
+| # | Do this | This should happen |
+|---|---|---|
+| 1 | Join. Press **F2** and **1** on the screen where you pick a character | Nothing opens |
+| 2 | Pick one, press **F2** | Your cash stands over the pockets, the same as `/money` says. It is no item |
+| 3 | Second player next to you: click the cash, type an amount, **Give**, their name | Both are told, and both numbers change |
+| 4 | Take something, draw the pistol, then `/characters` and pick another one | They have their own things, and no pistol in the hand |
+| 5 | Go back to the first one | Everything is as you left it |
 
 ## Please look at these most
 

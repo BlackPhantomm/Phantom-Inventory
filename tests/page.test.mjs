@@ -173,4 +173,53 @@ await test('two quick clicks use an item, two slow ones or two items do not', as
   } finally { await browser.close(); }
 });
 
+await test('with Onyx cash stands over the pockets, and can be handed over', async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: process.env.SHOTS ? 2 : 1 });
+    const sent = [], problems = [];
+    page.on('pageerror', (e) => problems.push(e.message));
+    await page.route('**/*', (r) => {
+      const q = r.request(), path = new URL(q.url()).pathname;
+      if (q.method() === 'POST') { sent.push(JSON.parse(q.postData() || '{}')); return r.fulfill({ body: '{}' }); }
+      try { return r.fulfill({ contentType: TYPES[path.split('.').pop()] || 'text/html', body: readFileSync(join(ui, path === '/' ? 'index.html' : path)) }); }
+      catch { return r.fulfill({ status: 404, body: '' }); }
+    });
+    await page.goto('http://page.test/');
+    const tell = (m) => page.evaluate((x) => window.postMessage(x, '*'), m);
+    const acts = async () => { await sleep(80); return JSON.stringify(sent.splice(0).map((e) => [e.action, ...e.args])); };
+    const same = (what, got, want) => { if (got !== JSON.stringify(want)) throw new Error(`${what}: ${got}`); };
+    const state = (cash) => tell({ type: 'state', open: true, name: 'BlckPhantom', cash, health: 80, tabs: { ground: true },
+      me: { label: 'Pockets', slots: 15, most: 30000, weight: 1000, items: [{ s: '1', n: 'water', c: 2 }] }, other: { kind: 'ground', label: 'Ground', slots: 15, most: 50000, weight: 0, items: [] } });
+    await tell({ type: 'config', open_key: 'f2', hotkeys: ['1', '2', '3', '4', '5'] });
+    await tell({ type: 'items', first: true, list: [{ n: 'cash', l: 'Cash', a: 'cash', m: true, s: 1e6 }, { n: 'water', l: 'Water', a: 'water', w: 500, s: 10, u: true }] });
+    await state(12450);
+    const cash = page.locator('.cash');
+    await cash.waitFor();
+    if (await cash.innerText() !== '$12,450') throw new Error('shows ' + await cash.innerText());
+    await cash.click();
+    if (await page.locator('#card [data-do=use], #card [data-do=drop], #card [data-do=split]').count()) throw new Error('cash can be more than given');
+    if (await page.locator('#card input[type=number]').inputValue() !== '100') throw new Error('starts with everything');
+    await page.locator('#card input[type=number]').fill('2500');
+    if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, 'onyx-cash.png') });
+    await page.keyboard.press('Tab');
+    await page.locator('#card [data-do=give]').click();
+    same('asks who', await acts(), [['people']]);
+    await tell({ type: 'people', list: [{ id: 7, name: 'Bob' }] });
+    await page.locator('.pick .btn', { hasText: 'Bob' }).click();
+    same('given', await acts(), [['cash', 2500, 7]]);
+    // A number key is for things. All of it gone: the button rests.
+    await cash.click();
+    await page.keyboard.press('1');
+    same('no hotkey', await acts(), []);
+    await state(0);
+    await sleep(80);
+    if (!await cash.isDisabled() || await page.locator('#card [data-do=give]').count()) throw new Error('nothing left to give');
+    await tell({ type: 'state', me: { label: 'Pockets', slots: 15, most: 30000, weight: 0, items: [] }, tabs: {} });
+    await sleep(80);
+    if (await cash.count()) throw new Error('a cash button without Onyx');
+    if (problems.length) throw new Error(problems.join('; '));
+  } finally { await browser.close(); }
+});
+
 finish();
