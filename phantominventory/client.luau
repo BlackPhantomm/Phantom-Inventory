@@ -93,7 +93,7 @@ end
 -- What a page needs before anything is shown.
 local function prime()
     page({ type = "config", colours = conf.colours, open_key = conf.open_key, hotkeys = conf.hotkeys,
-        xel = conf.xel, xel_key = conf.xel_key, health = conf.xel_health, crafting = conf.xel_crafting })
+        xel = conf.xel, xel_key = conf.xel_key, health = conf.xel_health, crafting = conf.xel_crafting, look = conf.text.xel_look })
     for i, part in ipairs(defs) do page({ type = "items", list = part, first = i == 1 }) end
     page({ type = "recipes", list = recipes })
 end
@@ -105,7 +105,7 @@ net.on(EVENT .. "config", function(c)
     got_config = true
     if open then shut(true) end
     page({ type = "config", colours = conf.colours, open_key = conf.open_key, hotkeys = conf.hotkeys,
-        xel = conf.xel, xel_key = conf.xel_key, health = conf.xel_health, crafting = conf.xel_crafting })
+        xel = conf.xel, xel_key = conf.xel_key, health = conf.xel_health, crafting = conf.xel_crafting, look = conf.text.xel_look })
     claim()
 end)
 

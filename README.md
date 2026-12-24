@@ -77,25 +77,26 @@ the things and Phantom Inventory works on top of it. Nothing to set up.
 - **Other scripts** call Phantom Inventory as always. Items, bags, stashes and
   `onUse` land in XEL, and what XEL's jobs give is seen here. An item XEL has
   already stays XEL's.
-- **The screen**: XEL 1.1.1 and older always show their own, with the same things
-  in it. This one shows, bags, trunks and stashes too, once XEL has a small
-  change that lets another resource draw its inventory. It isn't in a XEL
-  release yet. To use it now, see below.
+- **The screen**: XEL 1.1.2 and older always show their own, with the same things
+  in it. This one shows, bags, trunks and stashes too, on an XEL that lets another
+  resource draw its inventory. XEL has that on its `dev-server` branch, but not in
+  a release yet. To use it now, take that branch, or see below.
 - **Crafting** uses XEL's items and the `recipes` of this config. XEL has scrap
   metal, but as released nothing hands it out: sell or give it somewhere, or
   change the recipes. `crafting = false` turns it off.
 - **Health**: hits hurt the part they land on, and it can bleed. A bandage stops
   a bleed, and full health mends everything, from a first aid kit, a medic or a
   hospital. `treats` says what helps, `injuries = false` turns it off.
-- Without the change below, the open key (F2) shows health and crafting on a
-  page of their own, beside XEL's inventory.
+- On a released XEL, the open key (F2) shows health and crafting on a page of
+  their own. Your things are there to look at only: use them in XEL's own
+  inventory (I).
 - The items, sizes and trunks of this config are off: XEL's own count. `xel` in
   the config holds these settings, and the pictures for XEL's items.
 - XEL 1.1.0 or later. With an older one scripts can look but not give or take.
 
 `xel = { on = false }` keeps the two apart.
 
-### This screen on XEL 1.1.1
+### This screen on XEL 1.1.1 and 1.1.2
 
 `xel/inventory-screen.patch` changes two files of `xel_core`:
 `client/page.luau` and `server/inventory.luau`. Back up `xel_core`, then in the

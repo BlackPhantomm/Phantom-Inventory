@@ -238,6 +238,8 @@ Config = {
         press = "[%s] %s",
         xel_bag = "Put it in your pockets first.",
         xel_drop = "Drop things here",
+        -- On an XEL that shows its own inventory. %s: the key that opens it.
+        xel_look = "Press %s to use your items. The full inventory needs a newer XEL.",
         no_player = "They have no character yet.",
         unknown_item = "No such item.",
         old_xel = "That needs XEL 1.1.0 or newer.",
