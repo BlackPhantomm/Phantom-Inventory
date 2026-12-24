@@ -237,7 +237,8 @@ body.open #peek { opacity: 0; }
 /* With XEL: who you are stands around the body. */
 .xel #where { visibility: hidden; }
 /* XEL shows the inventory itself: health and crafting are left. */
-.solo #right, .solo #bag, .solo footer { visibility: hidden; }
+.solo #right, .solo footer { visibility: hidden; }
+.solo .nobagtext { font-size: 14px; line-height: 21px; color: var(--amber); }
 .fact strong { display: block; font-size: 20px; line-height: 24px; white-space: nowrap; }
 .fact em { display: block; font-style: normal; font-size: 12px; opacity: .65; }
 .slot.out { box-shadow: inset 0 0 0 1px var(--teal); }

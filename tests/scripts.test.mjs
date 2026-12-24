@@ -300,6 +300,7 @@ Config.xel.treats.bandage.seconds = 0.3`, { core: true });
     eq(recipes.map((r) => r.m), ['bandage', 'lockpick', 'repairkit', 'tonic'], 'recipes');
     const conf = (await bob.next(E + 'config', () => true, 8000, 0)).args[0];
     yes(conf.xel_health && conf.xel_crafting, 'both on');
+    yes(/%s/.test(conf.text.xel_look), 'the word for an XEL that shows its own');
     const has = (n) => bob.data.items[n] || 0;
     const give = async (n, c) => { const want = has(n) + c; eq((await s.call('addItem', bob.id, n, c))[0], true, 'give ' + n); await until(n, () => has(n) === want); };
     const craft = async (i) => { from = bob.events.length; bob.emit(E + 'act', 'craft', i); return (await bob.next(E + 'toast', () => true, 8000, from)).args; };

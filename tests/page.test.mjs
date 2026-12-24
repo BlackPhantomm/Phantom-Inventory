@@ -170,6 +170,13 @@ await test('two quick clicks use an item, two slow ones or two items do not', as
     await page.locator('#shut').click();
     await sleep(80);
     if (await page.locator('#stage').isVisible() || sent.at(-1)?.[0] !== 'close') throw new Error('the X does not close it');
+    // An XEL that keeps the inventory for itself: the page says why nothing can be used here.
+    await tell({ type: 'config', open_key: 'f2', hotkeys: [], xel: true, xel_key: 'i', health: true, crafting: true, look: 'Press %s to use your items. The full inventory needs a newer XEL.' });
+    await tell({ type: 'state', open: true, solo: true, xel: true, name: 'Ann', me: { slots: 15, ground: true, items: [{ s: '1', n: 'radio', c: 1 }] } });
+    const note = page.locator('#bag .nobagtext');
+    if (!await note.isVisible() || await note.innerText() !== 'Press I to use your items. The full inventory needs a newer XEL.') throw new Error('no word on why it is only to look at');
+    await sleep(600);
+    if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, 'look.png') });
   } finally { await browser.close(); }
 });
 

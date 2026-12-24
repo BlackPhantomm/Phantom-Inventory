@@ -221,7 +221,7 @@
     $('#left').classList.toggle('nobag', !st.bag);
     box($('#me'), 'me', st.me, st.me.label, st.name);
     if (st.bag) box($('#bag'), 'bag', st.bag, 'Wearing', st.bag.label);
-    else $('#bag').innerHTML = `<div class="nobagtext">${st.xel ? 'A bag shows here when you open your own pockets.' : 'No bag on. Wear one to carry more.'}</div>`;
+    else $('#bag').innerHTML = `<div class="nobagtext">${st.solo ? esc(String(conf.look || 'Press %s to use your items. The full inventory needs a newer XEL.').replace('%s', () => String(conf.xel_key || 'i').toUpperCase())) : st.xel ? 'A bag shows here when you open your own pockets.' : 'No bag on. Wear one to carry more.'}</div>`;
     box($('#other'), 'other', st.other, 'Near you', st.other ? st.other.label : '');
     const by = new Map(arr(st.me.items).map((i) => [i.s, i]));
     document.body.classList.toggle('xel', !!st.xel);
@@ -469,7 +469,7 @@
   function take(m) {
     if (!m || typeof m !== 'object') return;
     if (m.type === 'config') {
-      conf = { open_key: String(m.open_key || 'f2').toLowerCase(), hotkeys: arr(m.hotkeys), health: !!m.health, crafting: !!m.crafting, xel_key: m.xel ? String(m.xel_key || 'i').toLowerCase() : null };
+      conf = { open_key: String(m.open_key || 'f2').toLowerCase(), hotkeys: arr(m.hotkeys), health: !!m.health, crafting: !!m.crafting, look: m.look, xel_key: m.xel ? String(m.xel_key || 'i').toLowerCase() : null };
       for (const [k, v] of Object.entries(m.colours || {})) if (VARS[k] && /^#[0-9a-f]{3,8}$/i.test(v)) document.documentElement.style.setProperty(VARS[k], v);
     } else if (m.type === 'items') {
       if (m.first) defs.clear();

@@ -1932,7 +1932,7 @@ local function hello(source)
     if not ready then return end
     net.emit(source, EVENT .. "config", {
         open_key = cfg.open_key or "f2", hotkeys = cfg.hotkeys or {}, reach = GROUND.reach or 2.5,
-        text = { ground_label = T.ground_label, press = T.press, xel_bag = T.xel_bag, xel_drop = T.xel_drop, pockets = T.pockets },
+        text = { ground_label = T.ground_label, press = T.press, xel_bag = T.xel_bag, xel_drop = T.xel_drop, xel_look = T.xel_look, pockets = T.pockets },
         colours = cfg.colours or {}, xel = Xel.on or nil, xel_key = Xel.on and Xel.key() or nil,
         xel_health = Xel.on and injuries_on() and true or nil, xel_crafting = Xel.on and Xel.crafting() or nil,
     })
@@ -2502,7 +2502,7 @@ local function start()
     meet_onyx(settings.onyx)
     local n = 0
     for _ in pairs(defs) do n += 1 end
-    log("Phantom Inventory v0.12.0 ready: " .. n .. " items")
+    log("Phantom Inventory v0.12.1 ready: " .. n .. " items")
     emit(EVENT .. "ready")
     for _, p in ipairs(players()) do hello(p.id) end
     Xel.start({

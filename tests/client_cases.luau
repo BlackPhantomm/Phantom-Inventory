@@ -156,7 +156,8 @@ print("ok    client.luau: XEL's inventory on our page")
 
 -- XEL as released: health and crafting on a page of their own.
 core = false timers[3]()
-heard[E .. "config"]({ open_key = "f2", hotkeys = {}, xel = true, xel_health = true, text = {}, colours = {} })
+heard[E .. "config"]({ open_key = "f2", hotkeys = {}, xel = true, xel_health = true, text = { xel_look = "Press %s" }, colours = {} })
+assert(last(shown).look == "Press %s", "the page can't say why it is only to look at")
 XEL.player.items = { water = 3, bat = 1, gone = 0 }
 menu = true heard[E .. "pockets"]() assert(not focus, "over a menu of XEL's")
 menu = false n = #asked heard[E .. "pockets"]() s = nil
